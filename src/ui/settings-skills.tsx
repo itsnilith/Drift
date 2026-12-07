@@ -144,6 +144,7 @@ export function SkillsSection(props: { onBundle?: (id: string) => void }) {
 
     return (
         <div class="space-y-3">
+            <p class="text-xs leading-relaxed text-ink-faint">{t("drift.skills.description")}</p>
             <div class="flex items-center justify-between gap-3">
                 <div class="flex rounded-lg border border-edge bg-surface p-0.5">
                     <Tab active={view() === "installed"} onClick={() => setView("installed")}>

@@ -503,7 +503,6 @@ fn user_model(id: &str, listed: &ProviderModel) -> Model {
         id: id.into(),
         name: listed.name.clone().unwrap_or_else(|| id.into()),
         family: String::new(),
-        reasoning: false,
         attachment: listed.images,
         pdf: false,
         temperature: true,
@@ -517,7 +516,15 @@ fn user_model(id: &str, listed: &ProviderModel) -> Model {
         cost: Cost::default(),
         profile: ToolProfile::Edit,
         prompt: PromptFamily::Default,
-        variants: Vec::new(),
+        reasoning: !listed.reasoning.is_empty(),
+        variants: listed
+            .reasoning
+            .iter()
+            .map(|level| Variant {
+                name: level.clone(),
+                reasoning: Reasoning::Effort { level: level.clone() },
+            })
+            .collect(),
         mode: None,
         effort_updates: false,
         claude: Default::default(),
@@ -557,6 +564,18 @@ fn variants_for(provider: &str, model: &str, output: u64, options: &[serde_json:
 
     match super::makers::maker(provider) {
         Some(maker) if maker.switches_thinking() => with_switch(maker, options, levels),
+        _ if provider == "openrouter"
+            && options
+                .iter()
+                .any(|option| matches!(option["type"].as_str(), Some("toggle" | "effort" | "budget_tokens"))) =>
+        {
+            let mut variants = vec![switch_variant(THINKING_OFF)];
+            if levels.is_empty() {
+                variants.push(switch_variant(THINKING_ON));
+            }
+            variants.extend(levels.into_iter().filter(|level| level.name != THINKING_OFF));
+            variants
+        }
         _ => levels,
     }
 }
@@ -573,17 +592,20 @@ fn with_switch(maker: super::makers::Maker, options: &[serde_json::Value], level
         return levels;
     }
 
-    let switch = |name: &str| Variant {
-        name: name.into(),
-        reasoning: Reasoning::Effort { level: name.into() },
-    };
-    let mut variants = vec![switch(THINKING_OFF)];
+    let mut variants = vec![switch_variant(THINKING_OFF)];
     if levels.is_empty() {
-        variants.push(switch(THINKING_ON));
+        variants.push(switch_variant(THINKING_ON));
     }
     variants.extend(levels.into_iter().filter(|level| level.name != THINKING_OFF));
 
     variants
+}
+
+fn switch_variant(name: &str) -> Variant {
+    Variant {
+        name: name.into(),
+        reasoning: Reasoning::Effort { level: name.into() },
+    }
 }
 
 /// What a turn asks for when the user picked no level, as opencode does: OpenAI reasoning models

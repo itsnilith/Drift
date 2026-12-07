@@ -1,5 +1,5 @@
 import { backgroundWork, modelInfo, needsProvider, resolveModel, savedChoice, sessionBusy } from "../engine/store";
-import { IconBranch, IconCheck, IconLayers, IconMic, IconPaperclip, IconPlug, IconShieldCheck } from "./icons";
+import { IconBranch, IconLayers, IconMic, IconPaperclip, IconPlug, IconShieldCheck } from "./icons";
 import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show, untrack } from "solid-js";
 import { activeWorkspace, pickWorkspace, workspaces, workspacesReady } from "../state/workspaces";
 import { createComposerSubmissionGuard, createComposerSubmit } from "./composer-submit";
@@ -528,7 +528,7 @@ export function Composer() {
         <div class="composer-shell relative z-10">
             <Show when={selectedSession()}>{(id) => <ComposerQueue sessionId={id()} />}</Show>
             <ComposerAttention />
-            <div class="composer-box relative mx-auto max-w-3xl rounded-2xl border border-edge bg-surface transition-colors focus-within:border-edge-strong">
+            <div class="composer-box relative mx-auto max-w-5xl rounded-2xl border border-edge bg-surface transition-colors focus-within:border-edge-strong">
                 <Show when={dropActive() && ready()}>
                     <div class="pointer-events-none absolute inset-0 z-30 flex items-center justify-center rounded-xl border-2 border-dashed border-accent bg-surface/85">
                         <span class="text-sm font-medium text-accent">{t("drift.composer.dropFiles")}</span>
@@ -643,6 +643,8 @@ export function Composer() {
                             label={t("drift.composer.thinkingLevel")}
                             items={variantItems()}
                             selected={variant() ?? "default"}
+                            slider={variants().length > 0}
+                            fallbackLabel={modelName()}
                             keybind="thinkingPicker"
                             icon={
                                 <Show when={ultraOn()}>
@@ -650,20 +652,24 @@ export function Composer() {
                                 </Show>
                             }
                             footer={
-                                <button
-                                    class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm transition-colors hover:bg-raised disabled:opacity-60"
-                                    classList={{ "text-accent": ultraOn(), "text-ink-muted": !ultraOn() }}
-                                    title={t(ultraOn() ? "drift.ultra.on" : "drift.ultra.off")}
-                                    aria-pressed={ultraOn()}
-                                    disabled={!ready()}
-                                    onClick={toggleUltra}
-                                >
-                                    <IconLayers class="size-3.5 shrink-0" />
-                                    <span class="min-w-0 flex-1 truncate">{t("drift.ultra.label")}</span>
-                                    <Show when={ultraOn()}>
-                                        <IconCheck class="size-3.5 shrink-0" />
-                                    </Show>
-                                </button>
+                                <>
+                                    <label class="flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-sm text-ink-muted transition-colors hover:bg-raised has-[:checked]:text-accent has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60">
+                                        <input
+                                            type="checkbox"
+                                            class="size-4 accent-accent"
+                                            checked={ultraOn()}
+                                            aria-label={t("drift.ultra.label")}
+                                            disabled={!online()}
+                                            onChange={toggleUltra}
+                                        />
+                                        <IconLayers class="size-3.5 shrink-0" />
+                                        <span class="min-w-0 flex-1 truncate">{t("drift.ultra.label")}</span>
+                                    </label>
+                                    <div class="mx-2 mb-2 flex items-start gap-2 rounded-lg border border-edge bg-surface/70 px-2.5 py-2 text-[11px] leading-relaxed text-ink-muted shadow-sm shadow-black/10">
+                                        <IconLayers class="mt-0.5 size-3.5 shrink-0 text-accent/80" />
+                                        <span>{t(ultraOn() ? "drift.ultra.on" : "drift.ultra.off")}</span>
+                                    </div>
+                                </>
                             }
                             onPick={(id) => updatePrefs(selectedSession(), { variant: id === "default" ? null : id })}
                         />

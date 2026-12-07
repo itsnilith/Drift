@@ -16,6 +16,39 @@ pub fn user_providers() -> BTreeMap<String, ProviderConfig> {
     home().map(|home| user_providers_in(&home)).unwrap_or_default()
 }
 
+/// Adds or updates a provider in the user's own config. This is intentionally unavailable to project files,
+/// whose owners could otherwise redirect a stored key to a server they control.
+pub fn set_user_provider(id: &str, provider: &ProviderConfig) -> Result<(), super::plugins::PluginError> {
+    super::plugins::edit_file(&super::plugins::config_dir()?, |_, file| {
+        let providers = file.entry("providers").or_insert_with(|| Value::Object(Map::new()));
+        let Value::Object(providers) = providers else {
+            return Err(super::plugins::PluginError::Setting(
+                "providers must be an object".into(),
+            ));
+        };
+        providers.insert(id.to_owned(), serde_json::to_value(provider)?);
+        Ok(())
+    })
+}
+
+/// Removes a user-added provider from the user's own config.
+pub fn remove_user_provider(id: &str) -> Result<bool, super::plugins::PluginError> {
+    let mut removed = false;
+    super::plugins::edit_file(&super::plugins::config_dir()?, |_, file| {
+        let empty = if let Some(Value::Object(providers)) = file.get_mut("providers") {
+            removed = providers.remove(id).is_some();
+            providers.is_empty()
+        } else {
+            false
+        };
+        if empty {
+            file.remove("providers");
+        }
+        Ok(())
+    })?;
+    Ok(removed)
+}
+
 fn user_providers_in(home: &Path) -> BTreeMap<String, ProviderConfig> {
     user_file(home).map(|file| file.providers).unwrap_or_default()
 }

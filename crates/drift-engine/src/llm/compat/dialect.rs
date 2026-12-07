@@ -23,6 +23,12 @@ pub(super) enum Thinking {
 
 pub(super) fn reason(body: &mut Value, reasoning: Option<&Reasoning>, thinking: Thinking) {
     match (thinking, reasoning) {
+        (Thinking::Object, Some(Reasoning::Effort { level })) if level == THINKING_OFF => {
+            body["reasoning"] = json!({ "enabled": false });
+        }
+        (Thinking::Object, Some(Reasoning::Effort { level })) if level == THINKING_ON => {
+            body["reasoning"] = json!({ "enabled": true });
+        }
         (Thinking::Object, Some(Reasoning::Effort { level })) => body["reasoning"] = json!({ "effort": level }),
         (Thinking::Object, Some(Reasoning::Budget { tokens })) => body["reasoning"] = json!({ "max_tokens": tokens }),
         (Thinking::Effort | Thinking::Kept, Some(Reasoning::Effort { level })) => {

@@ -73,6 +73,8 @@ pub struct ProviderModel {
     /// Longest reply in tokens; 0 when unknown.
     pub output: u64,
     pub images: bool,
+    /// Reasoning effort values the model accepts, in display order.
+    pub reasoning: Vec<String>,
 }
 
 /// A route's time limits in seconds; either may be left out to keep the route's default.

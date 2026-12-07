@@ -36,6 +36,25 @@ export type McpServerConfigView = components["schemas"]["ServerConfigView"];
 /** Where a local server listens and the largest window its models run with. */
 export type LocalServer = components["schemas"]["LocalServer"];
 export type LocalServerInput = components["schemas"]["LocalServerInput"];
+export type CustomProviderModel = {
+    name?: string | null;
+    context: number;
+    output: number;
+    images?: boolean;
+    reasoning: string[];
+};
+export type CustomProviderConfig = {
+    id: string;
+    name?: string | null;
+    baseUrl?: string | null;
+    apiKeyConfigured: boolean;
+    models: Record<string, CustomProviderModel>;
+};
+export type CustomProviderInput = {
+    name: string;
+    baseUrl: string;
+    models: Record<string, CustomProviderModel>;
+};
 export type Review = components["schemas"]["Review"];
 export type ReviewFile = components["schemas"]["ReviewFile"];
 export type ReviewRefs = components["schemas"]["ReviewRefs"];
@@ -235,16 +254,20 @@ export function createClient(target: Target) {
             ),
         submit: (id: string, prompt: Prompt) =>
             request<Json<"submitTurn", 202>>("POST", `/sessions/${id}/turns`, prompt),
-        findFiles: (workspaceId: string, text: string, signal?: AbortSignal) =>
+        findFiles: (workspaceId: string, text: string, signal?: AbortSignal, limit = 20) =>
             request<Json<"findFiles", 200>>(
                 "GET",
-                `/workspaces/${workspaceId}/files${query({ query: text })}`,
+                `/workspaces/${workspaceId}/files${query({ query: text, limit })}`,
                 undefined,
                 signal,
             ),
         abort: (id: string, only?: "turn") =>
             request<Json<"abortTurn", 200>>("POST", `/sessions/${id}/abort${query({ only })}`),
         providers: () => request<Json<"listProviders", 200>>("GET", "/providers"),
+        customProviders: () => request<CustomProviderConfig[]>("GET", "/custom-providers"),
+        saveCustomProvider: (id: string, body: CustomProviderInput) =>
+            request<void>("PUT", `/custom-providers/${encodeURIComponent(id)}`, body),
+        removeCustomProvider: (id: string) => request<void>("DELETE", `/custom-providers/${encodeURIComponent(id)}`),
         setProviderKey: (id: string, key: string) => request<void>("PUT", `/providers/${id}/key`, { key }),
         removeProviderCredentials: (id: string) => request<void>("DELETE", `/providers/${id}/credentials`),
         localServer: (id: string) => request<Json<"getLocalServer", 200>>("GET", `/providers/${id}/server`),

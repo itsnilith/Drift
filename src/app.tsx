@@ -18,6 +18,7 @@ import { selectedSession } from "./state/selection";
 import { FilePreviewHost } from "./ui/file-preview";
 import { ReviewPanelHost } from "./ui/review-panel";
 import { BrowserPaneHost } from "./ui/browser-pane";
+import { RightToolsPanel } from "./ui/right-tools";
 import { messageProblem } from "./engine/messages";
 import { bindCodePreferences } from "./state/code";
 import { ChatBackdrop } from "./ui/chat-backdrop";
@@ -26,6 +27,7 @@ import { hiddenParent } from "./engine/sessions";
 import { initKeybinds } from "./state/keybinds";
 import { bindLanguage } from "./state/language";
 import { rightPanelOpen } from "./state/panels";
+import { toolsPaneOpen } from "./state/tools-pane";
 import { settingsOpen } from "./state/settings";
 import { bindAppIcon } from "./state/app-icon";
 import { bindPathCopy } from "./ui/path-copy";
@@ -79,7 +81,8 @@ export function App() {
                         <div
                             class="chat-pane relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
                             classList={{
-                                "chat-pane-covered": (rightPanelOpen() || browserPaneShowing()) && !!selectedSession(),
+                                "chat-pane-covered":
+                                    (rightPanelOpen() || browserPaneShowing() || toolsPaneOpen()) && !!selectedSession(),
                             }}
                         >
                             <ChatBackdrop />
@@ -89,6 +92,7 @@ export function App() {
                             </div>
                         </div>
                         <BrowserPaneHost />
+                        <RightToolsPanel />
                         <DebugPanel />
                         <ReviewPanelHost />
                     </main>

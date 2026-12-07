@@ -458,6 +458,16 @@ impl Engine {
         }
     }
 
+    /// Applies changes made in the user's custom-provider settings without waiting for a catalog download.
+    pub fn reload_user_provider_catalog(&self) {
+        let mut catalog = with_user_providers(Catalog::load(&self.data_dir), &self.credentials);
+        for (id, models) in self.local_models.lock().unwrap().iter() {
+            catalog.with_local(id, id, models);
+        }
+        *self.catalog.write().unwrap() = catalog;
+        self.hub.publish(event::Event::CatalogUpdated {});
+    }
+
     /// A ChatGPT sign-in or sign-out: the old account's offers go at once, and the new one's are fetched.
     pub(crate) fn codex_credentials_changed(self: &Arc<Self>) {
         self.codex_offers.clear();

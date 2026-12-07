@@ -4,6 +4,7 @@ mod auth;
 mod browser;
 mod bundles;
 mod cors;
+mod custom_providers;
 mod error;
 mod events;
 pub use events::Lease;
@@ -164,6 +165,8 @@ fn provider_routes() -> OpenApiRouter<Arc<Engine>> {
     OpenApiRouter::new()
         .routes(routes!(prompts::list))
         .routes(routes!(prompts::save, prompts::reset))
+        .routes(routes!(custom_providers::list))
+        .routes(routes!(custom_providers::save, custom_providers::remove))
         .routes(routes!(providers::list))
         .routes(routes!(providers::set_key))
         .routes(routes!(providers::remove))

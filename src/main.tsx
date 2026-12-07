@@ -4,6 +4,7 @@ import { loadDictionary, t } from "./state/i18n";
 import { keepAppStorage } from "./app-storage";
 import { language } from "./state/language";
 import { render } from "solid-js/web";
+import "@fontsource-variable/inter";
 import "./styles/app.css";
 
 if (appRuntimeFrom(window.location)) keepAppStorage();

@@ -1,5 +1,5 @@
 import { openTranscriptFind, TranscriptFindBar, transcriptFindOpen } from "./transcript-find";
-import { IconArrowUp, IconBranch, IconDiff, IconGlobe, IconMenu, IconSearch } from "./icons";
+import { IconArrowUp, IconBranch, IconDiff, IconGlobe, IconMenu, IconPanelLeft, IconSearch } from "./icons";
 import { closeReview, openReview, reviewPanel, rightPanelOpen } from "../state/panels";
 import { createMediaQuery, smallScreenQuery, touchInput } from "../state/screen";
 import { createEffect, createSignal, onCleanup, onMount, Show } from "solid-js";
@@ -11,6 +11,9 @@ import { hiddenParent } from "../engine/sessions";
 import { ContextMeter } from "./context-meter";
 import { useEngine } from "../engine";
 import { t } from "../state/i18n";
+import { RightToolsToggle } from "./right-tools";
+import { toolsPaneOpen } from "../state/tools-pane";
+import { setToolsPaneOpen } from "../state/tools-pane";
 import {
     browserPaneCollapsed,
     browserPaneShowing,
@@ -69,10 +72,15 @@ export function ChatHeader() {
                 <button
                     class="mobile-menu-button absolute top-0 left-2 z-10 hidden size-11 items-center justify-center rounded-md text-ink-muted hover:bg-raised hover:text-ink"
                     classList={{ "sidebar-hidden-button": sidebarHidden() }}
-                    title={withShortcut(t("drift.mobile.openNavigation"), "toggleSidebar")}
+                    title={withShortcut(
+                        t(sidebarHidden() && !narrow() ? "drift.sidebar.expand" : "drift.mobile.openNavigation"),
+                        "toggleSidebar",
+                    )}
                     onClick={showSidebar}
                 >
-                    <IconMenu />
+                    <Show when={sidebarHidden() && !narrow()} fallback={<IconMenu />}>
+                        <IconPanelLeft class="size-4 -scale-x-100" />
+                    </Show>
                 </button>
             }
         >
@@ -94,10 +102,15 @@ export function ChatHeader() {
                     <button
                         class="mobile-menu-button hidden size-11 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-raised hover:text-ink"
                         classList={{ "sidebar-hidden-button": sidebarHidden() }}
-                        title={withShortcut(t("drift.mobile.openNavigation"), "toggleSidebar")}
+                        title={withShortcut(
+                            t(sidebarHidden() && !narrow() ? "drift.sidebar.expand" : "drift.mobile.openNavigation"),
+                            "toggleSidebar",
+                        )}
                         onClick={showSidebar}
                     >
-                        <IconMenu />
+                        <Show when={sidebarHidden() && !narrow()} fallback={<IconMenu />}>
+                            <IconPanelLeft class="size-4 -scale-x-100" />
+                        </Show>
                     </button>
                     <Show when={session()}>
                         {(current) => (
@@ -165,7 +178,8 @@ export function ChatHeader() {
                             </>
                         )}
                     </Show>
-                    <Show when={(!rightPanelOpen() && !browserPaneShowing()) || narrow()}>
+                    <RightToolsToggle />
+                    <Show when={(!rightPanelOpen() && !browserPaneShowing() && !toolsPaneOpen()) || narrow()}>
                         <WindowControls />
                     </Show>
                 </div>
@@ -191,6 +205,7 @@ function BrowserToggle(props: { sessionId: string }) {
 
     // A new browser opens its pane when the engine reports it.
     async function toggle() {
+        setToolsPaneOpen(false);
         if (running()) {
             if (open()) collapseBrowserPane(props.sessionId);
             else expandBrowserPane(props.sessionId);

@@ -478,9 +478,9 @@ export function createActions(
     }
 
     /** Paths in the current workspace for an @ mention; the engine ranks them and applies ignore rules. */
-    async function findFiles(text: string): Promise<string[]> {
+    async function findFiles(text: string, limit = 20): Promise<string[]> {
         const workspace = workspaces().id(state.directory);
-        return workspace ? requireClient().findFiles(workspace, text) : [];
+        return workspace ? requireClient().findFiles(workspace, text, undefined, limit) : [];
     }
 
     /** The current workspace's changes against git, or nothing without a workspace. */

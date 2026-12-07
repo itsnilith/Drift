@@ -105,7 +105,7 @@ export function sanitizeMarkdownDocumentHtml(html: string) {
             "template",
         ],
         RETURN_DOM_FRAGMENT: true,
-    });
+    }) ?? document.createDocumentFragment();
 
     const ids = new Set<string>();
     const suffixes = new Map<string, number>();

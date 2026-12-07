@@ -6,7 +6,7 @@ import { Picker } from "./picker";
 
 /** What each font setting falls back to when it is left at its default. */
 export const defaultFonts = {
-    ui: "Segoe UI Variable Text",
+    ui: "Inter Variable",
     code: "Cascadia Code",
 };
 

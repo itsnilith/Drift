@@ -19,11 +19,19 @@
     --color-danger: var(--danger);
     --font-sans: var(--ui-font);
     --font-mono: var(--code-font);
+    --radius-xs: 0.25rem;
+    --radius-sm: 0.5rem;
+    --radius-md: 0.625rem;
+    --radius-lg: 0.875rem;
+    --radius-xl: 1.125rem;
+    --radius-2xl: 1.5rem;
+    --radius-3xl: 1.75rem;
+    --radius-4xl: 2rem;
 }
 
 /* The default base. Fonts and code sizes live here so every theme shares them. */
 :root {
-    --ui-font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    --ui-font: "Inter Variable", "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
     --code-font: "Cascadia Code", Consolas, ui-monospace, monospace;
     --code-size: 13px;
     --code-tab-size: 4;
@@ -75,17 +83,17 @@
 :root[data-theme="drift-graphite"],
 [data-theme-preview="drift-charcoal"] {
     color-scheme: dark;
-    --bg: #181818;
-    --surface: #1f1f1f;
-    --raised: #282828;
-    --overlay: #2e2e2e;
-    --edge: #303030;
-    --edge-strong: #454545;
+    --bg: #111111;
+    --surface: #171717;
+    --raised: #202020;
+    --overlay: #272727;
+    --edge: #2b2b2b;
+    --edge-strong: #424242;
     --ink: #ececec;
     --ink-muted: #ababab;
     --ink-faint: #7d7d7d;
-    --accent-d: #f3a25f;
-    --accent-l: #c45c17;
+    --accent-d: #ff6a1a;
+    --accent-l: #ed5c12;
     --accent: var(--accent-d);
     --accent-ink: var(--accent-ink-d, #111111);
     --ok: #7ccf8e;
@@ -449,6 +457,67 @@ textarea {
     scrollbar-color: var(--edge-strong) transparent;
 }
 
+/* UI-wide motion: feedback stays short and uses the same easing across controls and panels. */
+:where(button, a, [role="button"], [role="menuitem"], [role="option"], summary) {
+    transition:
+        color 150ms ease,
+        background-color 150ms ease,
+        border-color 150ms ease,
+        box-shadow 170ms ease,
+        opacity 150ms ease,
+        transform 170ms cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+:where(button:not(:disabled), [role="button"]:not([aria-disabled="true"])):hover {
+    transform: translateY(-1px);
+}
+
+:where(button:not(:disabled), [role="button"]:not([aria-disabled="true"])):active {
+    transform: scale(0.97);
+}
+
+:where(input:not([type="range"]), select, textarea) {
+    transition:
+        border-color 160ms ease,
+        background-color 160ms ease,
+        box-shadow 160ms ease;
+}
+
+:where(input:not([type="range"]), select):focus-visible {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 26%, transparent);
+}
+
+@keyframes drift-section-enter {
+    from {
+        opacity: 0;
+        transform: translateY(5px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+/* Settings pages and newly opened sub-sections settle into place without shifting their contents. */
+.settings-content > *,
+.settings-content details[open] > :not(summary),
+[role="dialog"],
+[role="menu"],
+[role="listbox"],
+[role="region"] {
+    animation: drift-section-enter 180ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+.settings-content > :nth-child(2) {
+    animation-delay: 20ms;
+}
+.settings-content > :nth-child(3) {
+    animation-delay: 40ms;
+}
+.settings-content > :nth-child(4) {
+    animation-delay: 60ms;
+}
+
 @keyframes fade-up {
     from {
         opacity: 0;
@@ -697,6 +766,34 @@ textarea {
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent);
 }
 
+.reasoning-slider {
+    height: 1.75rem;
+}
+
+.reasoning-slider::-webkit-slider-runnable-track {
+    height: 8px;
+}
+
+.reasoning-slider::-webkit-slider-thumb {
+    width: 20px;
+    height: 20px;
+    margin-top: -6px;
+    border-width: 2px;
+    background: var(--ink);
+    box-shadow: 0 2px 6px rgb(0 0 0 / 0.4);
+    transition:
+        box-shadow 150ms ease,
+        background-color 150ms ease,
+        scale 150ms ease;
+}
+
+.reasoning-slider:hover::-webkit-slider-thumb {
+    scale: 1.08;
+}
+.reasoning-slider:active::-webkit-slider-thumb {
+    scale: 0.94;
+}
+
 .response-speed-slider {
     width: 7rem;
     height: 1rem;
@@ -794,6 +891,55 @@ textarea {
     background: currentColor;
     mask: var(--drift-logo-image) center / contain no-repeat;
     -webkit-mask: var(--drift-logo-image) center / contain no-repeat;
+}
+
+.sidebar-brand {
+    min-height: 8rem;
+    container-type: inline-size;
+    gap: clamp(0.5rem, 3cqw, 1.125rem);
+    margin-inline: auto;
+    padding-block: 0.75rem;
+}
+
+.sidebar-brand-logo {
+    width: clamp(3.25rem, 25cqw, 7rem);
+    height: clamp(3.25rem, 25cqw, 7rem);
+}
+
+.sidebar-brand-wordmark {
+    font-family: "Inter Variable", "Inter", sans-serif;
+    font-size: clamp(1.5rem, 17cqw, 4rem);
+    font-weight: 700;
+    letter-spacing: normal;
+    white-space: nowrap;
+}
+
+.welcome-state {
+    animation: drift-section-enter 360ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+.welcome-jelly {
+    filter: drop-shadow(0 10px 24px color-mix(in srgb, var(--accent) 25%, transparent));
+    animation: welcome-float 5s ease-in-out infinite;
+}
+
+.welcome-title {
+    font-weight: 800;
+    line-height: 1.08;
+}
+
+.welcome-primary {
+    animation: fade-up 420ms 120ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+@keyframes welcome-float {
+    0%,
+    100% {
+        transform: translateY(0) scale(1);
+    }
+    50% {
+        transform: translateY(-7px) scale(1.025);
+    }
 }
 
 .startup-splash {
@@ -1189,7 +1335,7 @@ textarea {
 }
 
 .tool-card {
-    border-radius: 0.5rem;
+    border-radius: 0.75rem;
     background: color-mix(in srgb, var(--raised) 45%, transparent);
     padding: 0.625rem 0.75rem;
 }
@@ -1222,6 +1368,48 @@ textarea {
 
 .app-sidebar {
     border-color: color-mix(in srgb, var(--edge) 65%, transparent);
+    min-width: 0;
+    overflow: hidden;
+    transition:
+        width 240ms cubic-bezier(0.2, 0.7, 0.3, 1),
+        opacity 200ms ease,
+        transform 240ms cubic-bezier(0.2, 0.7, 0.3, 1),
+        border-color 180ms ease;
+    will-change: width, opacity, transform;
+}
+
+.app-sidebar.sidebar-collapsed {
+    border-color: transparent;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateX(-8px);
+}
+
+.side-panel {
+    animation: drift-panel-enter 240ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+@keyframes drift-panel-enter {
+    from {
+        opacity: 0;
+        transform: translateX(10px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .app-sidebar,
+    .side-panel {
+        animation: none;
+        transition-duration: 0.01ms;
+    }
+}
+
+.app-sidebar.sidebar-resizing {
+    transition: none !important;
 }
 
 .chat-header .window-controls {
@@ -1230,6 +1418,17 @@ textarea {
 
 .composer-box {
     box-shadow: 0 10px 30px color-mix(in srgb, black 12%, transparent);
+    transition:
+        border-color 160ms ease,
+        box-shadow 180ms ease,
+        background-color 160ms ease;
+}
+
+.composer-box:focus-within {
+    border-color: color-mix(in srgb, var(--accent) 56%, var(--edge));
+    box-shadow:
+        0 0 0 2px color-mix(in srgb, var(--accent) 24%, transparent),
+        0 10px 30px color-mix(in srgb, black 12%, transparent);
 }
 
 .timeline-thinking-heading {
@@ -1508,6 +1707,47 @@ html[dir="rtl"] [data-component="text-shimmer"] [data-slot="text-shimmer-sweep"]
 }
 
 @media (prefers-reduced-motion: reduce) {
+    :where(
+        button,
+        a,
+        [role="button"],
+        [role="menuitem"],
+        [role="option"],
+        summary,
+        input:not([type="range"]),
+        select,
+        textarea
+    ) {
+        transition-duration: 0.01ms !important;
+    }
+
+    :where(button, [role="button"]) {
+        transform: none !important;
+    }
+    .reasoning-slider::-webkit-slider-thumb {
+        scale: 1 !important;
+    }
+    .welcome-jelly {
+        animation: none !important;
+    }
+    .app-sidebar {
+        transition-duration: 0.01ms !important;
+    }
+
+    .settings-content > *,
+    .settings-content details[open] > :not(summary),
+    [role="dialog"],
+    [role="menu"],
+    [role="listbox"],
+    [role="region"],
+    .fade-up,
+    .pop-in,
+    details[open] > :not(summary) {
+        animation: none !important;
+        transition-duration: 0.01ms !important;
+        transform: none;
+    }
+
     [data-mascot] .startup-jelly {
         animation: none;
     }
@@ -1543,6 +1783,15 @@ html[dir="rtl"] [data-component="text-shimmer"] [data-slot="text-shimmer-sweep"]
 
     .md-response-reveal {
         animation: none !important;
+    }
+}
+
+@media (max-width: 719px) {
+    .sidebar-brand {
+        min-height: 5.75rem;
+    }
+    .welcome-title {
+        font-size: clamp(2.15rem, 11vw, 3rem);
     }
 }
 
@@ -1608,7 +1857,7 @@ html[dir="rtl"] [data-component="text-shimmer"] [data-slot="text-shimmer-sweep"]
 .md :where(pre) {
     background: var(--raised);
     border: 1px solid var(--edge);
-    border-radius: 8px;
+    border-radius: 0.75rem;
     padding: 0.75rem 0.9rem;
     overflow-x: auto;
     white-space: pre;
@@ -1640,7 +1889,7 @@ html[dir="rtl"] [data-component="text-shimmer"] [data-slot="text-shimmer-sweep"]
 /* Marks the message a search landed on. Padding and a negative margin keep the ring off the text
    without moving the row, which would shift every offset the virtual list just calculated. */
 .search-hit {
-    border-radius: 10px;
+    border-radius: 0.75rem;
     margin-inline: -0.5rem;
     padding-inline: 0.5rem;
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent);
@@ -1672,7 +1921,7 @@ html[dir="rtl"] [data-component="text-shimmer"] [data-slot="text-shimmer-sweep"]
     right: 0.5rem;
     z-index: 1;
     border: 1px solid var(--edge);
-    border-radius: 6px;
+    border-radius: 0.625rem;
     background: color-mix(in srgb, var(--raised) 92%, var(--overlay));
     display: grid;
     width: 1.75rem;
@@ -1801,7 +2050,7 @@ pre.code-display {
     border-collapse: separate;
     border-spacing: 0;
     border: 1px solid var(--edge);
-    border-radius: 10px;
+    border-radius: 0.75rem;
     font-size: 0.875em;
 }
 

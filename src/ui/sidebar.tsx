@@ -3,7 +3,7 @@ import { createEffect, createSignal, For, onCleanup, onMount, Show, untrack } fr
 import { actionFailed, archiveThread, forkThread, WorkspaceGroup } from "./workspaces";
 import { ComputerBrand, ComputerTabs, createSwitching } from "./computer-switcher";
 import { listenOpencodeImport, opencodeImport } from "../state/opencode-import";
-import { IconArchive, IconGear, IconPlus, IconSearch } from "./icons";
+import { IconArchive, IconGear, IconPanelLeft, IconPlus, IconSearch } from "./icons";
 import { createMediaQuery, smallScreenQuery } from "../state/screen";
 import { selectedSession, selectSession } from "../state/selection";
 import { bindSessionKeys, moveInSidebar } from "./session-keys";
@@ -16,6 +16,7 @@ import { pickFolder } from "../state/dialog";
 import { persisted } from "../state/persist";
 import { ArchiveModal } from "./archive";
 import { nativeFrame } from "./titlebar";
+import { DriftLogo } from "./logo";
 import { useEngine } from "../engine";
 import { t } from "../state/i18n";
 import {
@@ -64,6 +65,7 @@ export function Sidebar() {
     const [editing, setEditing] = createSignal<string | null>(null);
     const [archive, setArchive] = createSignal(false);
     const [moveStatus, setMoveStatus] = createSignal<{ error: boolean; text: string } | null>(null);
+    const [resizing, setResizing] = createSignal(false);
     const [width, setWidth] = createSignal(clampSidebarWidth(storedSidebarWidth()));
     bindSessionKeys(engine, { openArchive: () => setArchive(true) });
     onMount(() => {
@@ -170,6 +172,7 @@ export function Sidebar() {
     function finishResize() {
         document.body.style.cursor = "";
         document.body.style.userSelect = "";
+        setResizing(false);
         storeSidebarWidth(width());
     }
 
@@ -198,8 +201,13 @@ export function Sidebar() {
                 )
             }
             class="app-sidebar relative flex shrink-0 flex-col border-r border-edge bg-sidebar"
-            classList={{ "mobile-sidebar-open": mobileDrawerOpen(), hidden: sidebarHidden() && !narrow() }}
-            style={{ width: `${width()}px` }}
+            classList={{
+                "mobile-sidebar-open": mobileDrawerOpen(),
+                "sidebar-collapsed": sidebarHidden() && !narrow(),
+                "sidebar-resizing": resizing(),
+            }}
+            style={{ width: sidebarHidden() && !narrow() ? "0px" : `${width()}px` }}
+            inert={sidebarHidden() && !narrow()}
             onClick={(event) => {
                 if (narrow() && event.target instanceof Element && event.target.closest("[data-sidebar-navigation]"))
                     queueMicrotask(() => closeMobileDrawer());
@@ -218,7 +226,9 @@ export function Sidebar() {
                         </span>
                     }
                 >
-                    <ComputerBrand switching={switching()} />
+                    <div class="flex min-w-0 flex-1 justify-center">
+                        <ComputerBrand switching={switching()} />
+                    </div>
                 </Show>
                 <div class="flex items-center gap-0.5">
                     <button
@@ -247,11 +257,28 @@ export function Sidebar() {
                     >
                         <IconPlus />
                     </button>
+                    <Show when={!narrow()}>
+                        <button
+                            class="flex size-7 items-center justify-center rounded-md text-ink-faint transition-colors hover:bg-raised hover:text-ink"
+                            title={withShortcut(t("drift.sidebar.collapse"), "toggleSidebar")}
+                            aria-label={t("drift.sidebar.collapse")}
+                            onClick={toggleSidebar}
+                        >
+                            <IconPanelLeft class="size-4" />
+                        </button>
+                    </Show>
                 </div>
             </div>
             <Show when={nativeFrame()}>
                 <ComputerTabs switching={switching()} />
             </Show>
+            <div
+                class="sidebar-brand mb-2 flex w-[calc(100%-1rem)] shrink-0 items-center justify-center"
+                data-tauri-drag-region={nativeFrame() ? "" : undefined}
+            >
+                <DriftLogo class="sidebar-brand-logo welcome-jelly shrink-0 text-accent" label="Drift" />
+                <span class="sidebar-brand-wordmark shrink-0 text-ink">Drift</span>
+            </div>
             <Show when={sessionSearchOpen()}>
                 <SessionSearchBar />
             </Show>
@@ -325,6 +352,7 @@ export function Sidebar() {
                 class="sidebar-resizer absolute inset-y-0 right-0 z-20 w-1 translate-x-1/2 cursor-col-resize transition-colors hover:bg-accent/50 focus:bg-accent/50 focus:outline-none"
                 onPointerDown={(event) => {
                     event.preventDefault();
+                    setResizing(true);
                     const aside = event.currentTarget.parentElement;
                     const renderedWidth = aside?.getBoundingClientRect().width ?? width();
                     resizeStartX = event.clientX;
@@ -362,7 +390,7 @@ function SidebarFooter(props: { onSettings: () => void }) {
     listenOpencodeImport();
 
     return (
-        <div class="shrink-0 px-2 py-2">
+        <div class="shrink-0 px-3 pt-2 pb-3">
             <Show when={opencodeImport()}>
                 {(progress) => (
                     <div
@@ -386,7 +414,7 @@ function SidebarFooter(props: { onSettings: () => void }) {
             </Show>
             <button
                 data-sidebar-navigation
-                class="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-sm text-ink-muted transition-colors hover:bg-raised hover:text-ink"
+                class="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-ink-muted transition-colors hover:bg-raised hover:text-ink"
                 title={withShortcut(t("sidebar.settings"), "settings")}
                 onClick={() => props.onSettings()}
             >

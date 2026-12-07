@@ -213,10 +213,7 @@ export function bindTheme() {
         else delete root.dataset.corners;
     });
     createEffect(() => {
-        root.style.setProperty(
-            "--ui-font",
-            uiFont().trim() || '"Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif',
-        );
+        root.style.setProperty("--ui-font", uiFont().trim() || '"Inter Variable", "Inter", system-ui, sans-serif');
         root.style.setProperty(
             "--code-font",
             codeFont().trim() || '"Cascadia Code", Consolas, ui-monospace, monospace',

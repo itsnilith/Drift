@@ -3,7 +3,7 @@ import { errorMessage } from "./actions-context";
 import { t } from "../state/i18n";
 
 import type { ProviderAuthMethod } from "./provider-auth";
-import type { LocalServerInput } from "./native/client";
+import type { CustomProviderInput, LocalServerInput } from "./native/client";
 import type { ActionContext } from "./actions-context";
 import type { ProviderAuthResult } from "./actions";
 import type { components } from "./native/types";
@@ -108,6 +108,20 @@ export function createProviderActions({ requireClient, state, set, notice }: Act
         return { ok: true, connected: state.connected.includes(id) };
     }
 
+    const customProviders = () => requireClient().customProviders();
+
+    async function saveCustomProvider(id: string, input: CustomProviderInput, key?: string | null) {
+        await requireClient().saveCustomProvider(id, input);
+        if (key === null) await requireClient().removeProviderCredentials(id);
+        else if (key?.trim()) await requireClient().setProviderKey(id, key.trim());
+        await refreshProviders();
+    }
+
+    async function removeCustomProvider(id: string) {
+        await requireClient().removeCustomProvider(id);
+        await refreshProviders();
+    }
+
     const localServer = (id: string) => requireClient().localServer(id);
 
     /** Saves where a local server listens and its window limit; the engine asks it again before answering. */
@@ -179,6 +193,9 @@ export function createProviderActions({ requireClient, state, set, notice }: Act
         refreshProviders,
         reloadProviders: refreshProviders,
         setProviderKey,
+        customProviders,
+        saveCustomProvider,
+        removeCustomProvider,
         localServer,
         setLocalServer,
         disconnectProvider,

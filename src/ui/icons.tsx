@@ -111,6 +111,27 @@ export function IconMenu(props: IconProps) {
     );
 }
 
+/** A sidebar with an inward chevron, visibly indicating that this control collapses a panel. */
+export function IconPanelLeft(props: IconProps) {
+    return frame(
+        props,
+        <>
+            <rect x="3" y="4" width="18" height="16" rx="2.5" />
+            <path d="M9 4v16M15 9l-3 3 3 3" />
+        </>,
+    );
+}
+
+export function IconPanelRight(props: IconProps) {
+    return frame(
+        props,
+        <>
+            <rect x="3" y="4" width="18" height="16" rx="2.5" />
+            <path d="M15 4v16M9 9l3 3-3 3" />
+        </>,
+    );
+}
+
 export function IconArchive(props: IconProps) {
     return frame(
         props,
@@ -362,6 +383,16 @@ export function IconCode(props: IconProps) {
             <path d="m8 9-3 3 3 3" />
             <path d="m16 9 3 3-3 3" />
             <path d="m14 5-4 14" />
+        </>,
+    );
+}
+
+export function IconFolder(props: IconProps) {
+    return frame(
+        props,
+        <>
+            <path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
+            <path d="M3 10h18" />
         </>,
     );
 }

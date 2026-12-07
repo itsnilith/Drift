@@ -39,6 +39,8 @@ export function Picker(props: {
     checked?: string[];
     /** Below the list: a setting that belongs with the choice, such as Ultra beside the thinking level. */
     footer?: JSX.Element;
+    /** Show ordered choices as a compact range control instead of a searchable list. */
+    slider?: boolean;
     /** The shortcut that opens or closes this list from anywhere. */
     keybind?: KeybindAction;
     onPick: (id: string) => void;
@@ -98,8 +100,8 @@ export function Picker(props: {
         setCursor(Math.max(0, untrack(filtered).findIndex(isOn)));
         if (props.floating && !narrow()) {
             const rect = root.getBoundingClientRect();
-            const width = 288;
-            const height = 336;
+            const width = props.slider ? 360 : 288;
+            const height = props.slider ? 220 : 336;
             const y = props.placement === "below" ? rect.bottom + 8 : rect.top - height - 8;
             const next = fixedMenuPosition(rect.left, y, width, height);
             setPosition({ left: next.left, top: next.top });
@@ -145,7 +147,7 @@ export function Picker(props: {
         <div
             ref={panel}
             data-wheel-lock
-            class="picker-panel pop-in z-50 w-72 overflow-hidden rounded-lg border border-edge bg-overlay shadow-xl shadow-black/30"
+            class="picker-panel pop-in z-50 overflow-hidden rounded-lg border border-edge bg-overlay shadow-xl shadow-black/30"
             role={narrow() ? "dialog" : undefined}
             aria-modal={narrow() ? true : undefined}
             aria-label={props.label}
@@ -153,6 +155,8 @@ export function Picker(props: {
             classList={{
                 fixed: !!props.floating && !narrow(),
                 "absolute bottom-full left-0 mb-2": !props.floating && !narrow(),
+                "w-[22.5rem] max-w-[calc(100vw-1rem)]": !!props.slider,
+                "w-72": !props.slider,
             }}
             style={
                 props.floating && !narrow() ? { left: `${position().left}px`, top: `${position().top}px` } : undefined
@@ -170,6 +174,38 @@ export function Picker(props: {
                     </button>
                 </div>
             </Show>
+            <Show when={props.slider}>
+                <div class="space-y-3 px-4 py-4">
+                    <div class="text-center">
+                        <div class="text-base font-semibold text-ink">{selectedLabel()}</div>
+                        <Show when={props.fallbackLabel}>
+                            <div class="text-xs text-ink-muted">{props.fallbackLabel}</div>
+                        </Show>
+                    </div>
+                    <input
+                        type="range"
+                        class="drift-slider reasoning-slider w-full"
+                        aria-label={props.label}
+                        min={0}
+                        max={Math.max(0, props.items.length - 1)}
+                        step={1}
+                        value={Math.max(0, props.items.findIndex((item) => item.id === props.selected))}
+                        style={{
+                            width: "100%",
+                            "--fill": `${(Math.max(0, props.items.findIndex((item) => item.id === props.selected)) / Math.max(1, props.items.length - 1)) * 100}%`,
+                        }}
+                        onInput={(event) => {
+                            const index = Number(event.currentTarget.value);
+                            const item = props.items[index];
+                            if (item) props.onPick(item.id);
+                        }}
+                    />
+                    <div class="flex justify-between gap-1 text-[10px] text-ink-faint">
+                        <For each={props.items}>{(item) => <span class="min-w-0 flex-1 truncate text-center">{item.label}</span>}</For>
+                    </div>
+                </div>
+            </Show>
+            <Show when={!props.slider}>
             <div class="flex items-center border-b border-edge">
                 <input
                     ref={input}
@@ -240,6 +276,7 @@ export function Picker(props: {
                     <div class="px-3 py-2 text-sm text-ink-faint">{t("prompt.popover.emptyResults")}</div>
                 </Show>
             </div>
+            </Show>
             <Show when={props.footer}>
                 <div class="border-t border-edge py-1">{props.footer}</div>
             </Show>

@@ -4,6 +4,7 @@ import { ProviderConnect, ProviderTab } from "./settings-provider-connect";
 import { LmStudioConnect } from "./settings-lm-studio";
 import { OllamaConnect } from "./settings-ollama";
 import { ProviderIcon } from "./provider-icon";
+import { CustomProviderSection } from "./settings-provider-custom";
 import { useEngine } from "../engine";
 import { Chevron } from "./controls";
 import { t } from "../state/i18n";
@@ -26,6 +27,7 @@ export function ProvidersSection() {
     const [expanded, setExpanded] = createSignal<string | null>(null);
     const [query, setQuery] = createSignal("");
     const [notice, setNotice] = createSignal<ProviderNotice | null>(null);
+    const [customProviderIds, setCustomProviderIds] = createSignal<string[]>([]);
 
     createEffect(() => {
         // Health can report a version before a workspace starts the event pump.
@@ -40,6 +42,7 @@ export function ProvidersSection() {
     const entries = createMemo(() => {
         const byFamily = new Map<string, ProviderEntry>();
         for (const provider of engine.state.providers) {
+            if (customProviderIds().includes(provider.id)) continue;
             const id = provider.family?.id ?? provider.id;
             const entry = byFamily.get(id) ?? { id, name: provider.family?.name ?? provider.name, routes: [] };
             entry.routes.push(provider);
@@ -151,6 +154,7 @@ export function ProvidersSection() {
             <Show when={engine.state.connected.length === 0}>
                 <p class="mb-3 px-1 text-sm text-ink-muted">{t("drift.settings.providers.intro")}</p>
             </Show>
+            <CustomProviderSection onNotice={setNotice} onProviders={setCustomProviderIds} />
             <input
                 class="mb-2 h-9 w-full rounded-md border border-edge bg-raised/45 px-2.5 text-sm text-ink outline-none transition-colors placeholder:text-ink-faint focus:border-accent"
                 placeholder={t("dialog.provider.search.placeholder")}
