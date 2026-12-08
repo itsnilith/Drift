@@ -127,7 +127,7 @@ test("mobile layout keeps scrolling inside the transcript and drawer", async () 
     expect(mobile).toMatch(/@media \(max-width: 719px\)[\s\S]*\.chat-pane-covered\s*\{[^}]*visibility: hidden/s);
     expect(await Bun.file("src/ui/debug.tsx").text()).toContainCode("debug-panel-scroll");
     expect(await Bun.file("src/app.tsx").text()).toContainCode(
-        "(rightPanelOpen() || browserPaneShowing()) && !!selectedSession()",
+        "(rightPanelOpen() || browserPaneShowing() || toolsPaneOpen()) && !!selectedSession()",
     );
     expect(css).toMatch(/\.composer-dock\s*\{[^}]*padding-top: 1rem/s);
     expect(css).toMatch(/\.composer-dock::before\s*\{[^}]*inset: -2\.75rem 0 auto;[^}]*linear-gradient/s);

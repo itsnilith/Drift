@@ -1,5 +1,6 @@
 import { ProviderAccounts } from "./settings-provider-accounts";
 import { authorizationPrompt } from "../engine/provider-auth";
+import { ProviderKeyField } from "./provider-key-field";
 import { createSignal, For, Show } from "solid-js";
 import { openExternal } from "../shell";
 import { useEngine } from "../engine";
@@ -20,7 +21,8 @@ export function ProviderConnect(props: {
 }) {
     const engine = useEngine();
     const [methodIndex, setMethodIndex] = createSignal(0);
-    const [key, setKey] = createSignal("");
+    const [key, setKey] = createSignal<string>();
+    const [keyRevision, setKeyRevision] = createSignal(0);
     const [code, setCode] = createSignal("");
     const [pending, setPending] = createSignal<"connect" | "disconnect" | null>(null);
     const [error, setError] = createSignal("");
@@ -51,18 +53,20 @@ export function ProviderConnect(props: {
             return;
         }
 
-        setKey("");
+        setKey(undefined);
+        setKeyRevision((revision) => revision + 1);
         setCode("");
         setPending(null);
         props.onNotice({ tone: "success", text: t("drift.provider.connected", { provider: props.providerName }) });
     }
 
     async function connectApi() {
-        if (!key().trim()) return;
+        const entered = key()?.trim();
+        if (!entered) return;
 
         setPending("connect");
         setError("");
-        await finish(engine.actions.setProviderKey(props.providerId, key().trim()));
+        await finish(engine.actions.setProviderKey(props.providerId, entered));
     }
 
     async function startOauth() {
@@ -114,6 +118,8 @@ export function ProviderConnect(props: {
             fail(t("drift.provider.disconnectFailed", { provider: props.providerName }));
             return;
         }
+        setKey(undefined);
+        setKeyRevision((revision) => revision + 1);
         if (result.connected) {
             props.onNotice({
                 tone: "warning",
@@ -161,17 +167,17 @@ export function ProviderConnect(props: {
             </Show>
             <Show when={method()?.type === "api"}>
                 <div class="flex gap-2">
-                    <input
-                        type="password"
-                        class="h-9 min-w-0 flex-1 rounded-md border border-edge bg-overlay/50 px-2.5 text-sm outline-none transition-colors focus:border-edge-strong"
+                    <ProviderKeyField
+                        provider={props.providerId}
+                        revision={keyRevision()}
                         placeholder={t("provider.connect.apiKey.placeholder")}
                         value={key()}
-                        onInput={(event) => setKey(event.currentTarget.value)}
-                        onKeyDown={(event) => event.key === "Enter" && void connectApi()}
+                        onInput={setKey}
+                        onEnter={() => void connectApi()}
                     />
                     <button
                         class="h-9 rounded-md bg-accent px-3.5 text-xs font-medium text-accent-ink transition-colors hover:brightness-105 disabled:opacity-40"
-                        disabled={pending() !== null || !key().trim()}
+                        disabled={pending() !== null || !key()?.trim()}
                         onClick={() => void connectApi()}
                     >
                         {t(providerConnectLabel(pending() === "connect", props.connected, signedIn().length > 0))}

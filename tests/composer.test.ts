@@ -522,7 +522,7 @@ test("Ultra is one toggle under the thinking levels: a thread's own flag, or set
     expect(thinking.indexOf("onClick={toggleUltra}")).toBeLessThan(thinking.indexOf("onPick="));
     expect(thinking.indexOf("footer={")).toBeGreaterThan(0);
 
-    expect(composer).toContainCode("aria-pressed={ultraOn()}");
+    expect(composer).toContainCode("checked={ultraOn()}");
     expect(composer).toContainCode("if (id) void engine.actions.setUltra(id, !ultraOn());");
     expect(composer).toContainCode("ultra: !existing && ultraNext()");
     expect(composer.indexOf("await engine.actions.setUltra(id, true);")).toBeLessThan(

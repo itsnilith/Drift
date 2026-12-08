@@ -27,6 +27,7 @@ test("a cursor message gives its keyword, a copied one its text, and nothing els
     expect(decodeNotice('{"type":"cursor","cursor":"url(x.png), pointer"}')).toBeUndefined();
     expect(decodeNotice('{"type":"copied","text":"a\\nb"}')).toEqual({ type: "copied", text: "a\nb" });
     expect(decodeNotice('{"type":"copied","text":3}')).toBeUndefined();
+    expect(decodeNotice('{"type":"error","message":"Invalid URL"}')).toEqual({ type: "error", message: "Invalid URL" });
     expect(decodeNotice('{"type":"other","cursor":"text"}')).toBeUndefined();
     expect(decodeNotice("not json")).toBeUndefined();
 });

@@ -1,9 +1,9 @@
 import { createEffect, createSignal, lazy, onCleanup, onMount, Show, untrack } from "solid-js";
 import { activeWorkspace, initWorkspaces, purgeAll, workspaces } from "./state/workspaces";
 import { nudgesSincePrompt, orchestratorNotice } from "./state/orchestrator";
+import { messageText, createRunWatcher, sessionBusy } from "./engine/store";
 import { closeMobileDrawer, mobileDrawerOpen } from "./state/navigation";
 import { AttentionNotifier, NoticeHost } from "./ui/notifications";
-import { messageText, createRunWatcher } from "./engine/store";
 import { ToolContextMenuHost } from "./ui/tool-context-menu";
 import { ConnectRequestHost } from "./ui/connect-requests";
 import { browserPaneShowing } from "./state/browser-pane";
@@ -18,16 +18,17 @@ import { selectedSession } from "./state/selection";
 import { FilePreviewHost } from "./ui/file-preview";
 import { ReviewPanelHost } from "./ui/review-panel";
 import { BrowserPaneHost } from "./ui/browser-pane";
+import { ConfirmAction } from "./ui/confirm-action";
 import { RightToolsPanel } from "./ui/right-tools";
 import { messageProblem } from "./engine/messages";
 import { bindCodePreferences } from "./state/code";
+import { toolsPaneOpen } from "./state/tools-pane";
 import { ChatBackdrop } from "./ui/chat-backdrop";
 import { bindTextSizes } from "./state/text-size";
 import { hiddenParent } from "./engine/sessions";
 import { initKeybinds } from "./state/keybinds";
 import { bindLanguage } from "./state/language";
 import { rightPanelOpen } from "./state/panels";
-import { toolsPaneOpen } from "./state/tools-pane";
 import { settingsOpen } from "./state/settings";
 import { bindAppIcon } from "./state/app-icon";
 import { bindPathCopy } from "./ui/path-copy";
@@ -43,6 +44,7 @@ import { initZoom } from "./state/zoom";
 import { DebugPanel } from "./ui/debug";
 import { PluginHost } from "./plugins";
 import { Sidebar } from "./ui/sidebar";
+import { shellWindow } from "./shell";
 import { Chat } from "./ui/chat";
 import { t } from "./state/i18n";
 
@@ -63,6 +65,7 @@ export function App() {
 
     return (
         <EngineProvider>
+            <CloseGuard />
             <WorkspaceBinding />
             <OrchestratorBinding />
             <PluginBinding />
@@ -82,7 +85,8 @@ export function App() {
                             class="chat-pane relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
                             classList={{
                                 "chat-pane-covered":
-                                    (rightPanelOpen() || browserPaneShowing() || toolsPaneOpen()) && !!selectedSession(),
+                                    (rightPanelOpen() || browserPaneShowing() || toolsPaneOpen()) &&
+                                    !!selectedSession(),
                             }}
                         >
                             <ChatBackdrop />
@@ -114,6 +118,61 @@ export function App() {
             </div>
             <StartupSplash />
         </EngineProvider>
+    );
+}
+
+function CloseGuard() {
+    const engine = useEngine();
+    const shell = isRemoteRuntime() ? undefined : shellWindow();
+    const [confirm, setConfirm] = createSignal(false);
+    let confirmed = false;
+    const activeWork = () =>
+        Object.keys(engine.state.running).some(
+            (id) =>
+                sessionBusy(engine.state, id) &&
+                !engine.state.permissions[id]?.length &&
+                !engine.state.questions[id]?.length,
+        ) ||
+        Object.values(engine.state.processes).some((processes) =>
+            processes.some((process) => process.state === "running"),
+        );
+
+    async function close() {
+        confirmed = true;
+        try {
+            await shell?.close();
+        } catch (cause) {
+            confirmed = false;
+            throw cause;
+        }
+    }
+
+    onMount(() => {
+        if (!shell) return;
+        let dispose: (() => void) | undefined;
+        void shell
+            .onCloseRequested((event) => {
+                if (confirmed || !activeWork()) return;
+                event.preventDefault();
+                setConfirm(true);
+            })
+            .then((cleanup) => {
+                dispose = cleanup;
+            })
+            .catch(console.error);
+        onCleanup(() => dispose?.());
+    });
+
+    return (
+        <Show when={confirm()}>
+            <ConfirmAction
+                title={t("drift.close.activeTitle")}
+                description={t("drift.close.activeDescription")}
+                action={t("drift.close.activeConfirm")}
+                onClose={() => setConfirm(false)}
+                onConfirm={close}
+            />
+        </Show>
     );
 }
 

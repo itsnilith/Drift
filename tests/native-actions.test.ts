@@ -104,7 +104,7 @@ test("file mentions search the current workspace through the engine", async () =
         findFiles: (...args: unknown[]) => (searched.push(args), Promise.resolve(["src/composer.tsx"])),
     } as Partial<Client>);
     expect(await h.actions.findFiles("comp")).toEqual(["src/composer.tsx"]);
-    expect(searched).toEqual([["w1", "comp"]]);
+    expect(searched).toEqual([["w1", "comp", undefined, 20]]);
 });
 
 test("send maps model, agent, files and reasoning effort onto the native prompt", async () => {

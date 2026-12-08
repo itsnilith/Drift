@@ -1,7 +1,7 @@
 import { createMediaQuery, smallScreenQuery } from "../state/screen";
+import { IconChevronLeft, IconPanelRight, IconX } from "./icons";
 import { nativeFrame, WindowControls } from "./titlebar";
 import { Show, untrack, type JSX } from "solid-js";
-import { IconChevronLeft, IconX } from "./icons";
 import { persisted } from "../state/persist";
 import { t } from "../state/i18n";
 
@@ -16,6 +16,9 @@ export function SidePanel(props: {
     actions?: JSX.Element;
     /** The window's own controls; only the rightmost panel shows them. Default true. */
     windowControls?: boolean;
+    collapsible?: boolean;
+    animated?: boolean;
+    collapsed?: boolean;
     onClose: () => void;
     children: JSX.Element;
 }) {
@@ -27,8 +30,19 @@ export function SidePanel(props: {
     return (
         <div
             class="side-panel relative flex min-h-0 min-w-0 shrink-0 flex-col overflow-hidden border-l border-edge bg-bg"
-            style={narrow() ? undefined : { width: `${width()}px` }}
+            classList={{
+                "sliding-side-panel": !!(props.collapsible || props.animated),
+                "browser-side-panel": !!props.collapsible,
+                "side-panel-collapsed": !!props.collapsed,
+            }}
+            style={narrow() ? undefined : { width: props.collapsed ? "0px" : `${width()}px` }}
+            inert={props.collapsed}
         >
+            <Show when={props.collapsible && !narrow() && props.windowControls && !props.collapsed}>
+                <div class="flex h-10 shrink-0 justify-end" data-tauri-drag-region={drag}>
+                    <WindowControls />
+                </div>
+            </Show>
             <Show when={!narrow()}>
                 <ResizeHandle width={width()} onWidth={setWidth} />
             </Show>
@@ -52,12 +66,13 @@ export function SidePanel(props: {
                 <Show when={!narrow()}>
                     <button
                         class="flex size-7 shrink-0 items-center justify-center rounded-md text-ink-faint transition-colors hover:bg-raised hover:text-ink"
-                        title={t("common.close")}
+                        title={t(props.collapsible ? "drift.browser.hide" : "common.close")}
+                        aria-label={t(props.collapsible ? "drift.browser.hide" : "common.close")}
                         onClick={() => props.onClose()}
                     >
-                        <IconX class="size-3.5" />
+                        {props.collapsible ? <IconPanelRight class="size-4" /> : <IconX class="size-3.5" />}
                     </button>
-                    <Show when={props.windowControls ?? true}>
+                    <Show when={!props.collapsible && !props.collapsed && (props.windowControls ?? true)}>
                         <WindowControls />
                     </Show>
                 </Show>
@@ -71,6 +86,7 @@ function ResizeHandle(props: { width: number; onWidth: (width: number) => void }
     const start = (event: PointerEvent) => {
         event.preventDefault();
         const handle = event.currentTarget as HTMLElement;
+        handle.dataset.resizing = "";
         handle.setPointerCapture(event.pointerId);
         const origin = event.clientX;
         const initial = props.width;
@@ -80,6 +96,7 @@ function ResizeHandle(props: { width: number; onWidth: (width: number) => void }
         };
         const ends = ["pointerup", "pointercancel", "lostpointercapture"] as const;
         const stop = () => {
+            delete handle.dataset.resizing;
             handle.removeEventListener("pointermove", move);
             for (const end of ends) handle.removeEventListener(end, stop);
         };

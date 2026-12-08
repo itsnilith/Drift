@@ -1,10 +1,10 @@
 import { createEffect, createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
 import { hasProviderOptions, ProviderOptionsPanel } from "./settings-provider-options";
 import { ProviderConnect, ProviderTab } from "./settings-provider-connect";
+import { CustomProviderSection } from "./settings-provider-custom";
 import { LmStudioConnect } from "./settings-lm-studio";
 import { OllamaConnect } from "./settings-ollama";
 import { ProviderIcon } from "./provider-icon";
-import { CustomProviderSection } from "./settings-provider-custom";
 import { useEngine } from "../engine";
 import { Chevron } from "./controls";
 import { t } from "../state/i18n";

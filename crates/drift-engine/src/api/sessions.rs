@@ -388,6 +388,9 @@ pub(super) struct DeleteQuery {
     /// Only while the session is still archived: the archive purge, which a restore must always win against. 409 if it is not.
     #[serde(default)]
     pub archived: bool,
+    /// Keep the checkout attached to a manually deleted conversation.
+    #[serde(default)]
+    pub keep_worktree: bool,
 }
 
 /// Permanent removal, for archived sessions past their retention. Live turns are aborted first.
@@ -423,9 +426,12 @@ pub(super) async fn delete(
     engine.browsers.stop_session(&id);
     engine.permissions.forget_session(&id);
     engine.questions.forget_session(&id);
+    let _ = tokio::fs::remove_dir_all(engine.data_dir.join("tool-output").join(&id)).await;
 
     engine.hub.publish(Event::SessionDeleted { session_id: id });
-    if let Some((workspace_id, name)) = worktree {
+    if !query.keep_worktree
+        && let Some((workspace_id, name)) = worktree
+    {
         engine.retire_worktree(&workspace_id, &name).await;
     }
     Ok(StatusCode::NO_CONTENT)

@@ -72,7 +72,10 @@ pub struct ProviderModel {
     pub context: u64,
     /// Longest reply in tokens; 0 when unknown.
     pub output: u64,
-    pub images: bool,
+    /// An explicit override, or inherit the catalog's capability when omitted.
+    pub images: Option<bool>,
+    /// An explicit override for sending whole PDFs.
+    pub pdf: Option<bool>,
     /// Reasoning effort values the model accepts, in display order.
     pub reasoning: Vec<String>,
 }

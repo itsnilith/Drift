@@ -40,7 +40,8 @@ export type CustomProviderModel = {
     name?: string | null;
     context: number;
     output: number;
-    images?: boolean;
+    images?: boolean | null;
+    pdf?: boolean | null;
     reasoning: string[];
 };
 export type CustomProviderConfig = {
@@ -242,8 +243,10 @@ export function createClient(target: Target) {
         session: (id: string) => request<Json<"getSession", 200>>("GET", `/sessions/${id}`),
         updateSession: (id: string, body: components["schemas"]["PatchSession"]) =>
             request<Json<"updateSession", 200>>("PATCH", `/sessions/${id}`, body),
-        deleteSession: (id: string) => request<void>("DELETE", `/sessions/${id}`),
-        purgeArchivedSession: (id: string) => request<void>("DELETE", `/sessions/${id}?archived=true`),
+        deleteSession: (id: string, keepWorktree = false) =>
+            request<void>("DELETE", `/sessions/${id}${keepWorktree ? "?keep_worktree=true" : ""}`),
+        purgeArchivedSession: (id: string, keepWorktree = false) =>
+            request<void>("DELETE", `/sessions/${id}?archived=true${keepWorktree ? "&keep_worktree=true" : ""}`),
         purgeWorkspace: (id: string) => request<Json<"purgeWorkspace", 200>>("POST", `/workspaces/${id}/purge`),
         messages: (id: string, params: operations["listMessages"]["parameters"]["query"] = {}, signal?: AbortSignal) =>
             request<Json<"listMessages", 200>>(

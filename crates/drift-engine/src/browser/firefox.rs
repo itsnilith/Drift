@@ -153,22 +153,39 @@ async fn launch(spec: &Spec) -> Result<(tokio::process::Child, Tree, u16), Strin
         .arg(&profile)
         .arg("about:blank")
         .stdin(Stdio::null())
-        .stdout(Stdio::null())
+        .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     let (mut child, tree) = spawn_owned(&mut command)
         .await
         .map_err(|error| format!("{} could not start: {error}", spec.kind.label()))?;
 
+    let stdout = child.stdout.take().ok_or("no output stream")?;
     let stderr = child.stderr.take().ok_or("no error stream")?;
-    let mut lines = BufReader::new(stderr).lines();
+    let mut output = BufReader::new(stdout).lines();
+    let mut errors = BufReader::new(stderr).lines();
+    let mut output_open = true;
+    let mut errors_open = true;
     let port = tokio::time::timeout(START_WAIT, async {
-        while let Ok(Some(line)) = lines.next_line().await {
-            if let Some(port) = line
-                .split("ws://127.0.0.1:")
-                .nth(1)
-                .and_then(|rest| rest.trim().parse::<u16>().ok())
-            {
-                return Some(port);
+        while output_open || errors_open {
+            tokio::select! {
+                line = output.next_line(), if output_open => {
+                    if let Ok(Some(line)) = line {
+                        if let Some(port) = bidi_port(&line) {
+                            return Some(port);
+                        }
+                    } else {
+                        output_open = false;
+                    }
+                }
+                line = errors.next_line(), if errors_open => {
+                    if let Ok(Some(line)) = line {
+                        if let Some(port) = bidi_port(&line) {
+                            return Some(port);
+                        }
+                    } else {
+                        errors_open = false;
+                    }
+                }
             }
         }
         None
@@ -178,10 +195,19 @@ async fn launch(spec: &Spec) -> Result<(tokio::process::Child, Tree, u16), Strin
     .flatten()
     .ok_or_else(|| format!("{} did not open its BiDi port", spec.kind.label()))?;
 
-    // What Firefox prints from now on is not read, but the pipe must keep draining.
-    tokio::spawn(async move { while let Ok(Some(_)) = lines.next_line().await {} });
+    // What Firefox prints from now on is not read, but both pipes must keep draining.
+    tokio::spawn(async move { while let Ok(Some(_)) = output.next_line().await {} });
+    tokio::spawn(async move { while let Ok(Some(_)) = errors.next_line().await {} });
 
     Ok((child, tree, port))
+}
+
+fn bidi_port(line: &str) -> Option<u16> {
+    line.split_once("WebDriver BiDi listening on ws://127.0.0.1:")?
+        .1
+        .trim()
+        .parse()
+        .ok()
 }
 
 impl Firefox {
@@ -537,9 +563,8 @@ impl Firefox {
             }
             ViewInput::Key(key) => tab.keys(key_actions(&key)).await?,
             ViewInput::Text { text } => tab.type_text(&text).await?,
-            // Firefox answers even an unwaited navigate only once the server does, which input must not wait for.
             ViewInput::Navigate { url } => {
-                tokio::spawn(async move { tab.start_going(&url).await });
+                tab.start_going(&url).await?;
             }
             ViewInput::Dialog { accept, text } => tab.answer_dialog(accept, text.as_deref()).await?,
             _ => {}
@@ -704,7 +729,11 @@ impl FoxTab {
         let title = title.as_str().unwrap_or_default().to_string();
         let mut state = self.state.lock().unwrap();
 
-        std::mem::replace(&mut state.title, title) != state.title
+        if state.title == title {
+            return false;
+        }
+        state.title = title;
+        true
     }
 
     async fn perform(&self, source: Value) -> Result<(), String> {
@@ -795,7 +824,7 @@ impl FoxTab {
         }
     }
 
-    /// Starts loading for the pane, whose input must not wait for a page; its load events tell the rest.
+    /// Starts loading without waiting for the page's load event, returning protocol errors to the pane.
     async fn start_going(&self, url: &str) -> Result<(), String> {
         let (method, params) = self.going(url, "none");
         self.bidi.call(method, params).await?;
@@ -904,6 +933,35 @@ fn request_line(request: &Request) -> String {
     format!("{} {} {} (id {})", request.method, outcome, request.url, request.id)
 }
 
+/// For a shift-modified symbol, returns the base key to press with Shift held.
+/// Uppercase letters are handled by callers via `to_ascii_lowercase`.
+fn shift_base(character: char) -> Option<char> {
+    match character {
+        '!' => Some('1'),
+        '@' => Some('2'),
+        '#' => Some('3'),
+        '$' => Some('4'),
+        '%' => Some('5'),
+        '^' => Some('6'),
+        '&' => Some('7'),
+        '*' => Some('8'),
+        '(' => Some('9'),
+        ')' => Some('0'),
+        '_' => Some('-'),
+        '+' => Some('='),
+        '{' => Some('['),
+        '}' => Some(']'),
+        '|' => Some('\\'),
+        ':' => Some(';'),
+        '"' => Some('\''),
+        '<' => Some(','),
+        '>' => Some('.'),
+        '?' => Some('/'),
+        '~' => Some('`'),
+        _ => None,
+    }
+}
+
 #[async_trait]
 impl Tab for FoxTab {
     fn id(&self) -> String {
@@ -1007,16 +1065,23 @@ impl Tab for FoxTab {
     }
 
     async fn type_text(&self, text: &str) -> Result<(), String> {
-        let actions: Vec<Value> = text
-            .chars()
-            .flat_map(|character| {
-                let value = character.to_string();
-                [
-                    json!({ "type": "keyDown", "value": value }),
-                    json!({ "type": "keyUp", "value": value }),
-                ]
-            })
-            .collect();
+        let mut actions: Vec<Value> = Vec::new();
+        for character in text.chars() {
+            let (needs_shift, base_char) = if character.is_ascii_uppercase() {
+                (true, character.to_ascii_lowercase())
+            } else {
+                shift_base(character).map_or((false, character), |base| (true, base))
+            };
+
+            if needs_shift {
+                actions.push(json!({ "type": "keyDown", "value": "\u{E008}" }));
+            }
+            actions.push(json!({ "type": "keyDown", "value": base_char.to_string() }));
+            actions.push(json!({ "type": "keyUp", "value": base_char.to_string() }));
+            if needs_shift {
+                actions.push(json!({ "type": "keyUp", "value": "\u{E008}" }));
+            }
+        }
 
         self.keys(actions).await
     }
@@ -1201,6 +1266,7 @@ impl Driver for Firefox {
 
     fn viewers_changed(&self) {
         *self.last_frame.lock().unwrap() = 0;
+        self.unchanged.store(0, Ordering::SeqCst);
     }
 
     fn stop(&self) {

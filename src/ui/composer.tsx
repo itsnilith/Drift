@@ -1,11 +1,11 @@
 import { backgroundWork, modelInfo, needsProvider, resolveModel, savedChoice, sessionBusy } from "../engine/store";
-import { IconBranch, IconLayers, IconMic, IconPaperclip, IconPlug, IconShieldCheck } from "./icons";
 import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show, untrack } from "solid-js";
 import { activeWorkspace, pickWorkspace, workspaces, workspacesReady } from "../state/workspaces";
 import { createComposerSubmissionGuard, createComposerSubmit } from "./composer-submit";
 import { prepareAttachmentsForSend, unsupportedModelAttachment } from "../attachments";
 import { dictationActive, stopDictation, toggleDictation } from "../voice/dictation";
 import { dictationEnabled, dictationModel, dictationProvider } from "../state/voice";
+import { IconBranch, IconLayers, IconMic, IconPaperclip, IconPlug } from "./icons";
 import { removeReviewComment, reviewCommentsFile } from "../state/review-comments";
 import { appKeyFree, onKeybind, takesKeys, withShortcut } from "../state/keybinds";
 import { createMentionAutocomplete, mentionFiles } from "./composer-mentions";
@@ -22,6 +22,7 @@ import { createAttachmentStager } from "./composer-attachments";
 import { ComposerMentionMenu } from "./composer-mention-menu";
 import { ComposerSlashMenu } from "./composer-slash-menu";
 import { ComposerAttention } from "./composer-attention";
+import { ComposerApprovals } from "./composer-approvals";
 import { createWindowFileDrop } from "./composer-drop";
 import { appendDictation } from "../voice/transcript";
 import { stopReadAloud } from "../voice/read-aloud";
@@ -76,6 +77,7 @@ export function composerSendKey(event: KeyboardEvent, touch: boolean) {
     return event.key === "Enter" && !event.shiftKey && (!touch || event.ctrlKey || event.metaKey);
 }
 
+// eslint-disable-next-line complexity -- The composer coordinates independent attachment, voice, model and approval controls.
 export function Composer() {
     const engine = useEngine();
     const [manageModels, setManageModels] = createSignal(false);
@@ -494,21 +496,10 @@ export function Composer() {
         );
     }
 
-    // The engine answers auto-accepted asks itself, with no window open; this only shows and switches it.
-    const sessionAutoAccept = () => !!engine.state.sessions[selectedSession() ?? ""]?.autoAccept;
-    const autoAcceptOn = () => engine.state.autoAcceptAll || sessionAutoAccept();
-    const autoAcceptHint = () =>
-        t(engine.state.autoAcceptAll ? "drift.permissions.autoGlobal" : "drift.permissions.autoThread");
-    const toggleAutoAccept = () => {
-        const id = selectedSession();
-        if (id && !engine.state.autoAcceptAll) void engine.actions.setAutoAccept(id, !sessionAutoAccept());
-    };
-
     onMount(() => {
         if (dictationEnabled() && dictationProvider() === "local") void refreshVoiceModels();
         window.addEventListener("resize", resize);
         onCleanup(() => window.removeEventListener("resize", resize));
-        onCleanup(onKeybind("autoAccept", toggleAutoAccept));
         onCleanup(onKeybind("focusComposer", focusArea));
         onCleanup(onKeybind("attachFiles", () => ready() && filePicker.click()));
         onCleanup(onKeybind("stopTurn", () => busy() && stop("turn")));
@@ -628,7 +619,14 @@ export function Composer() {
                                 label={t("command.category.model")}
                                 items={modelItems()}
                                 selected={modelId()}
-                                icon={<ProviderIcon id={model()?.providerID} class="size-3.5 shrink-0" />}
+                                icon={
+                                    <ProviderIcon
+                                        id={model()?.providerID}
+                                        model={model()?.modelID ?? ""}
+                                        family={modelInfo(engine.state, model())?.family}
+                                        class="size-3.5 shrink-0"
+                                    />
+                                }
                                 fallbackLabel={modelName()}
                                 compactLabel={compactModelName(modelName())}
                                 onManage={() => setManageModels(true)}
@@ -688,17 +686,7 @@ export function Composer() {
                                 <IconBranch class="size-3.5" />
                             </button>
                         </Show>
-                        <Show when={autoAcceptOn()}>
-                            <button
-                                class="flex size-7 items-center justify-center rounded-md text-ink-faint transition-colors hover:bg-raised hover:text-ink disabled:cursor-default disabled:opacity-60"
-                                title={autoAcceptHint()}
-                                aria-label={t("command.permissions.autoaccept.disable")}
-                                disabled={engine.state.autoAcceptAll}
-                                onClick={toggleAutoAccept}
-                            >
-                                <IconShieldCheck class="size-3.5" />
-                            </button>
-                        </Show>
+                        <ComposerApprovals />
                         <input
                             ref={filePicker}
                             type="file"

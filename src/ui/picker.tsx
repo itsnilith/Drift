@@ -5,16 +5,19 @@ import { activateModal, closeOnBackdropPointerDown } from "./modal";
 import { IconCheck, IconSliders, IconX } from "./icons";
 import { createDismissOnOutside } from "./dismiss";
 import { fixedMenuPosition } from "../state/zoom";
+import { ProviderIcon } from "./provider-icon";
 import { Portal } from "solid-js/web";
 import { t } from "../state/i18n";
 
 export type PickerItem = {
+    danger?: boolean;
     id: string;
     label: string;
     hint?: string;
     detail?: string;
     group?: string;
     providerID?: string;
+    icon?: JSX.Element;
     family?: string;
     releaseDate?: string;
     /** A CSS font list the label is shown in, so a font picker shows each font as it looks. */
@@ -25,6 +28,7 @@ export function Picker(props: {
     items: PickerItem[];
     selected?: string;
     label: string;
+    /** An icon shown before choices that have a provider identity, such as model brands. */
     icon?: JSX.Element;
     fallbackLabel?: string;
     /** A shorter trigger label for a phone's one-row composer; the list still shows full names. */
@@ -62,7 +66,9 @@ export function Picker(props: {
                 item.label.toLowerCase().includes(needle) ||
                 item.id.toLowerCase().includes(needle) ||
                 item.detail?.toLowerCase().includes(needle) ||
-                item.group?.toLowerCase().includes(needle),
+                item.group?.toLowerCase().includes(needle) ||
+                item.providerID?.toLowerCase().includes(needle) ||
+                item.family?.toLowerCase().includes(needle),
         );
     });
 
@@ -137,7 +143,10 @@ export function Picker(props: {
     const onKey = (event: KeyboardEvent) => {
         if (event.isComposing) return;
         if (event.key === "Escape") setOpen(false);
-        if (event.key === "ArrowDown") setCursor(Math.min(cursor() + 1, filtered().length - 1));
+        if (event.key === "ArrowDown") {
+            const len = filtered().length;
+            setCursor(len > 0 ? Math.min(cursor() + 1, len - 1) : cursor());
+        }
         if (event.key === "ArrowUp") setCursor(Math.max(cursor() - 1, 0));
         if (event.key === "Enter" && filtered()[cursor()]) pick(filtered()[cursor()].id);
         if (["Escape", "ArrowDown", "ArrowUp", "Enter"].includes(event.key)) event.preventDefault();
@@ -147,7 +156,7 @@ export function Picker(props: {
         <div
             ref={panel}
             data-wheel-lock
-            class="picker-panel pop-in z-50 overflow-hidden rounded-lg border border-edge bg-overlay shadow-xl shadow-black/30"
+            class="picker-panel pop-in z-50 overflow-hidden rounded-lg bg-overlay shadow-xl shadow-black/30"
             role={narrow() ? "dialog" : undefined}
             aria-modal={narrow() ? true : undefined}
             aria-label={props.label}
@@ -166,6 +175,7 @@ export function Picker(props: {
                 <div class="picker-sheet-heading">
                     <span>{props.label}</span>
                     <button
+                        type="button"
                         aria-label={t("common.close")}
                         class="flex size-11 items-center justify-center rounded-md text-ink-muted hover:bg-raised"
                         onClick={() => setOpen(false)}
@@ -189,10 +199,20 @@ export function Picker(props: {
                         min={0}
                         max={Math.max(0, props.items.length - 1)}
                         step={1}
-                        value={Math.max(0, props.items.findIndex((item) => item.id === props.selected))}
+                        value={Math.max(
+                            0,
+                            props.items.findIndex((item) => item.id === props.selected),
+                        )}
                         style={{
                             width: "100%",
-                            "--fill": `${(Math.max(0, props.items.findIndex((item) => item.id === props.selected)) / Math.max(1, props.items.length - 1)) * 100}%`,
+                            "--fill": `${
+                                (Math.max(
+                                    0,
+                                    props.items.findIndex((item) => item.id === props.selected),
+                                ) /
+                                    Math.max(1, props.items.length - 1)) *
+                                100
+                            }%`,
                         }}
                         onInput={(event) => {
                             const index = Number(event.currentTarget.value);
@@ -201,81 +221,100 @@ export function Picker(props: {
                         }}
                     />
                     <div class="flex justify-between gap-1 text-[10px] text-ink-faint">
-                        <For each={props.items}>{(item) => <span class="min-w-0 flex-1 truncate text-center">{item.label}</span>}</For>
+                        <For each={props.items}>
+                            {(item) => <span class="min-w-0 flex-1 truncate text-center">{item.label}</span>}
+                        </For>
                     </div>
                 </div>
             </Show>
             <Show when={!props.slider}>
-            <div class="flex items-center border-b border-edge">
-                <input
-                    ref={input}
-                    class="min-w-0 flex-1 bg-transparent px-3 py-2 text-sm outline-none placeholder:text-ink-faint"
-                    placeholder={t("common.search.placeholder")}
-                    aria-label={t("common.search.placeholder")}
-                    inputMode="search"
-                    value={query()}
-                    onInput={(event) => {
-                        setQuery(event.currentTarget.value);
-                        setCursor(0);
-                    }}
-                    onKeyDown={onKey}
-                />
-                <Show when={props.onManage}>
-                    <button
-                        title={t("dialog.model.manage")}
-                        class="mr-1 flex size-7 shrink-0 items-center justify-center rounded-md text-ink-faint transition-colors hover:bg-raised hover:text-ink"
-                        onClick={() => {
-                            setOpen(false);
-                            props.onManage?.();
+                <div class="flex items-center border-b border-edge">
+                    <input
+                        ref={input}
+                        class="inline-search min-w-0 flex-1 border-0 bg-transparent px-3 py-2 text-sm outline-none placeholder:text-ink-faint"
+                        placeholder={t("common.search.placeholder")}
+                        aria-label={t("common.search.placeholder")}
+                        inputMode="search"
+                        value={query()}
+                        onInput={(event) => {
+                            setQuery(event.currentTarget.value);
+                            setCursor(0);
                         }}
-                    >
-                        <IconSliders class="size-4" />
-                    </button>
-                </Show>
-            </div>
-            <div class="picker-list max-h-72 overflow-y-auto py-1">
-                <For each={filtered()}>
-                    {(item, index) => (
-                        <>
-                            <Show when={item.group && item.group !== filtered()[index() - 1]?.group}>
-                                <div class="px-3 pt-3 pb-1 text-xs font-medium text-ink-faint first:pt-1.5">
-                                    {item.group}
-                                </div>
-                            </Show>
-                            <button
-                                data-picker-index={index()}
-                                class="flex w-full items-center px-3 py-1.5 text-left text-sm transition-colors"
-                                classList={{
-                                    "bg-raised text-ink": index() === cursor(),
-                                    "text-ink-muted": index() !== cursor(),
-                                    "text-accent": isOn(item),
-                                }}
-                                title={item.hint}
-                                aria-pressed={isOn(item)}
-                                onMouseEnter={() => setCursor(index())}
-                                onClick={() => pick(item.id)}
-                            >
-                                <span class="min-w-0 flex-1">
-                                    <span class="block truncate" style={{ "font-family": item.font }}>
-                                        {item.label}
-                                    </span>
-                                    <Show when={item.detail}>
-                                        <span class="block truncate text-[length:calc(0.68rem*var(--ui-text-scale,1))] text-ink-faint">
-                                            {item.detail}
+                        onKeyDown={onKey}
+                    />
+                    <Show when={props.onManage}>
+                        <button
+                            type="button"
+                            title={t("dialog.model.manage")}
+                            class="mr-1 flex size-7 shrink-0 items-center justify-center rounded-md text-ink-faint transition-colors hover:bg-raised hover:text-ink"
+                            onClick={() => {
+                                setOpen(false);
+                                props.onManage?.();
+                            }}
+                        >
+                            <IconSliders class="size-4" />
+                        </button>
+                    </Show>
+                </div>
+                <div class="picker-list max-h-72 overflow-y-auto py-1">
+                    <For each={filtered()}>
+                        {(item, index) => (
+                            <>
+                                <Show when={item.group && item.group !== filtered()[index() - 1]?.group}>
+                                    <div class="px-3 pt-3 pb-1 text-xs font-medium text-ink-faint first:pt-1.5">
+                                        {item.group}
+                                    </div>
+                                </Show>
+                                <button
+                                    type="button"
+                                    data-picker-index={index()}
+                                    class="flex w-full items-center px-3 py-1.5 text-left text-sm transition-colors"
+                                    classList={{
+                                        "bg-raised": index() === cursor(),
+                                        "text-ink": index() === cursor() && !item.danger && !isOn(item),
+                                        "text-ink-muted": index() !== cursor() && !item.danger && !isOn(item),
+                                        "text-accent": isOn(item) && !item.danger,
+                                        "text-danger": !!item.danger,
+                                    }}
+                                    title={item.hint}
+                                    aria-pressed={isOn(item)}
+                                    onMouseEnter={() => setCursor(index())}
+                                    onClick={() => pick(item.id)}
+                                >
+                                    <Show when={item.icon || item.providerID}>
+                                        <span class="mr-2 flex size-5 shrink-0 items-center justify-center text-ink-faint">
+                                            {item.icon ??
+                                                (item.providerID ? (
+                                                    <ProviderIcon
+                                                        id={item.providerID}
+                                                        family={item.family}
+                                                        model={item.id.slice(item.providerID.length + 1)}
+                                                        class="size-4"
+                                                    />
+                                                ) : null)}
                                         </span>
                                     </Show>
-                                </span>
-                                <Show when={props.checked && isOn(item)}>
-                                    <IconCheck class="ml-2 size-3.5 shrink-0" />
-                                </Show>
-                            </button>
-                        </>
-                    )}
-                </For>
-                <Show when={filtered().length === 0}>
-                    <div class="px-3 py-2 text-sm text-ink-faint">{t("prompt.popover.emptyResults")}</div>
-                </Show>
-            </div>
+                                    <span class="min-w-0 flex-1">
+                                        <span class="block truncate" style={{ "font-family": item.font }}>
+                                            {item.label}
+                                        </span>
+                                        <Show when={item.detail}>
+                                            <span class="block truncate text-[length:calc(0.68rem*var(--ui-text-scale,1))] text-ink-faint">
+                                                {item.detail}
+                                            </span>
+                                        </Show>
+                                    </span>
+                                    <Show when={props.checked && isOn(item)}>
+                                        <IconCheck class="ml-2 size-3.5 shrink-0" />
+                                    </Show>
+                                </button>
+                            </>
+                        )}
+                    </For>
+                    <Show when={filtered().length === 0}>
+                        <div class="px-3 py-2 text-sm text-ink-faint">{t("prompt.popover.emptyResults")}</div>
+                    </Show>
+                </div>
             </Show>
             <Show when={props.footer}>
                 <div class="border-t border-edge py-1">{props.footer}</div>
@@ -286,8 +325,12 @@ export function Picker(props: {
     return (
         <div ref={root} class="picker-control relative">
             <button
+                type="button"
                 class="picker-trigger flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-ink-muted transition-colors hover:bg-raised hover:text-ink"
-                classList={{ "border border-edge bg-raised hover:border-edge-strong": !!props.bordered }}
+                classList={{
+                    "border border-edge bg-raised hover:border-edge-strong": !!props.bordered,
+                    "picker-danger": !!props.items.find((item) => item.id === props.selected)?.danger,
+                }}
                 style={{ width: props.width }}
                 title={props.keybind ? withShortcut(props.label, props.keybind) : props.label}
                 aria-label={`${props.label}: ${selectedLabel()}`}

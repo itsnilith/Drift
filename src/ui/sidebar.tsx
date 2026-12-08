@@ -1,23 +1,25 @@
 import { pickWorkspace, removedWorkspaces, selectWorkspace, updateWorkspace, workspaces } from "../state/workspaces";
 import { createEffect, createSignal, For, onCleanup, onMount, Show, untrack } from "solid-js";
 import { actionFailed, archiveThread, forkThread, WorkspaceGroup } from "./workspaces";
+import { IconArchive, IconGear, IconPanelLeft, IconPlus, IconSearch } from "./icons";
 import { ComputerBrand, ComputerTabs, createSwitching } from "./computer-switcher";
 import { listenOpencodeImport, opencodeImport } from "../state/opencode-import";
-import { IconArchive, IconGear, IconPanelLeft, IconPlus, IconSearch } from "./icons";
 import { createMediaQuery, smallScreenQuery } from "../state/screen";
 import { selectedSession, selectSession } from "../state/selection";
 import { bindSessionKeys, moveInSidebar } from "./session-keys";
 import { onKeybind, withShortcut } from "../state/keybinds";
 import { pickBackup, saveBackup } from "./session-backup";
+import { ConfirmAction } from "./confirm-action";
 import { openSettings } from "../state/settings";
 import { normalizeDir } from "../engine/store";
 import { drawerSwipe } from "./drawer-swipe";
 import { pickFolder } from "../state/dialog";
 import { persisted } from "../state/persist";
+import { requestRename } from "./header";
 import { ArchiveModal } from "./archive";
 import { nativeFrame } from "./titlebar";
-import { DriftLogo } from "./logo";
 import { useEngine } from "../engine";
+import { DriftLogo } from "./logo";
 import { t } from "../state/i18n";
 import {
     SessionSearchBar,
@@ -62,6 +64,11 @@ export function Sidebar() {
     });
     const [menu, setMenu] = createSignal<WorkspaceMenuState | null>(null);
     const [sessionMenu, setSessionMenu] = createSignal<SessionMenuState | null>(null);
+    const [deleting, setDeleting] = createSignal<string>();
+    async function deleteThread(id: string) {
+        if (!(await engine.actions.purgeSession(id))) throw new Error(t("drift.thread.deleteFailed"));
+        if (selectedSession() === id) selectSession(null);
+    }
     const [editing, setEditing] = createSignal<string | null>(null);
     const [archive, setArchive] = createSignal(false);
     const [moveStatus, setMoveStatus] = createSignal<{ error: boolean; text: string } | null>(null);
@@ -320,7 +327,27 @@ export function Sidebar() {
                         onBackup={() => void backupThread(state().sessionId)}
                         onFork={() => void forkThread(engine, state().sessionId, state().workspaceId)}
                         onArchive={() => archiveThread(engine, state().sessionId, state().workspaceId)}
+                        onEdit={() => {
+                            const item = state();
+                            selectWorkspace(item.workspaceId);
+                            selectSession(item.sessionId);
+                            requestRename(item.sessionId);
+                        }}
+                        onDelete={() => setDeleting(state().sessionId)}
                         onClose={() => setSessionMenu(null)}
+                    />
+                )}
+            </Show>
+            <Show when={deleting()}>
+                {(id) => (
+                    <ConfirmAction
+                        title={t("drift.thread.delete")}
+                        description={t("drift.thread.deleteConfirm", {
+                            title: engine.state.sessions[id()]?.title || t("drift.thread.untitled"),
+                        })}
+                        action={t("drift.thread.delete")}
+                        onClose={() => setDeleting(undefined)}
+                        onConfirm={() => deleteThread(id())}
                     />
                 )}
             </Show>

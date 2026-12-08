@@ -1,9 +1,9 @@
 import { activeWorkspace, pickWorkspace, workspaces, workspacesReady } from "../state/workspaces";
+import { IconCode, IconFolder, IconPlus, IconPlug, IconSparkles } from "./icons";
+import { Match, Switch, type JSX } from "solid-js";
 import { openSettings } from "../state/settings";
 import { needsProvider } from "../engine/store";
-import { IconCode, IconFolder, IconPlus, IconPlug, IconSparkles } from "./icons";
 import { actionFailed } from "./workspaces";
-import { Match, Switch, type JSX } from "solid-js";
 import { useEngine } from "../engine";
 import { DriftLogo } from "./logo";
 import { t } from "../state/i18n";

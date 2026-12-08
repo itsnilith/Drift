@@ -83,7 +83,12 @@ impl Tool for Browser {
         hosts::of_call(context, input)
             .into_iter()
             .map(|host| {
-                let ask = Ask::new("browser", host.clone(), format!("Use the browser on {host}"));
+                let mut ask = Ask::new("browser", host.clone(), format!("Use the browser on {host}"));
+                ask.safe_to_auto_approve = host.contains('.')
+                    && !hosts::is_private(&host)
+                    && input["action"]
+                        .as_str()
+                        .is_some_and(|action| READS.contains(&action) || action == "open" || action == "navigate");
                 if hosts::allow_unasked(&host) {
                     ask.allow_by_default()
                 } else {

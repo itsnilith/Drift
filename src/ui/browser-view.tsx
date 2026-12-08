@@ -1,5 +1,5 @@
+import { createEffect, createSignal, onCleanup, onMount, Show, untrack, type JSX } from "solid-js";
 import { buttonName, isPasteShortcut, modifierBits, pagePoint } from "./browser-input";
-import { createSignal, onCleanup, onMount, Show, untrack } from "solid-js";
 import { reservedKey } from "../state/keybinds";
 import { useEngine } from "../engine";
 import { t } from "../state/i18n";
@@ -16,13 +16,23 @@ export function BrowserView(props: {
     sessionId: string;
     /** The tab the user or agent made active; until a picture of it arrives the pane shows it is on its way. */
     activePage?: string;
+    blank: boolean;
+    onConnection: (connected: boolean) => void;
+    children: JSX.Element;
     onReady: (view: ViewSocket) => void;
 }) {
     const engine = useEngine();
     const [size, setSize] = createSignal<PageSize>();
     const [shownPage, setShownPage] = createSignal<string>();
     const [cursor, setCursor] = createSignal("default");
-    const switching = () => !!size() && !!props.activePage && shownPage() !== props.activePage;
+    const [error, setError] = createSignal<string>();
+    const [connected, setConnected] = createSignal(false);
+    const switching = () => !props.blank && shownPage() !== props.activePage;
+    createEffect(() => {
+        // A notice applies to the tab that was active when it was received.
+        void props.activePage;
+        setError(undefined);
+    });
     let area!: HTMLDivElement;
     let canvas!: HTMLCanvasElement;
     let latest: BrowserFrame | undefined;
@@ -65,15 +75,36 @@ export function BrowserView(props: {
             onCursor: setCursor,
             // The browser's clipboard is its own, so what the user copied there is put on theirs.
             onCopied: (text) => void navigator.clipboard.writeText(text),
-            onOpen: fit,
+            onOpen: () => {
+                setConnected(true);
+                props.onConnection(true);
+                fit();
+            },
+            onClose: () => {
+                setConnected(false);
+                props.onConnection(false);
+                setShownPage(undefined);
+            },
+            onError: setError,
         }),
     );
-    untrack(() => props.onReady(view));
-    onCleanup(() => view.close());
+    untrack(() =>
+        props.onReady({
+            ...view,
+            send: (input) => {
+                setError(undefined);
+                view.send(input);
+            },
+        }),
+    );
+    onCleanup(() => {
+        props.onConnection(false);
+        view.close();
+    });
 
     function point(event: MouseEvent) {
         const page = size();
-        if (!page) return undefined;
+        if (!page || switching() || !connected()) return undefined;
 
         return pagePoint(event, canvas.getBoundingClientRect(), page);
     }
@@ -160,9 +191,9 @@ export function BrowserView(props: {
             <canvas
                 ref={canvas}
                 data-own-keys
-                tabIndex={0}
-                class="block max-h-full max-w-full outline-none"
-                classList={{ invisible: !size() }}
+                tabIndex={!props.blank && !switching() && connected() ? 0 : -1}
+                class="block max-h-full max-w-full outline-none transition-opacity"
+                classList={{ "pointer-events-none opacity-0": props.blank || !size() || switching() }}
                 style={{ cursor: cursor() }}
                 aria-label={t("drift.browser.view")}
                 onMouseDown={(event) => {
@@ -180,12 +211,10 @@ export function BrowserView(props: {
                 onKeyUp={(event) => key("up", event)}
                 onPaste={paste}
             />
-            <Show when={!size()}>
-                <p class="absolute inset-x-0 top-1/3 text-center text-sm text-ink-faint">
-                    {t("drift.browser.waiting")}
-                </p>
+            <Show when={props.blank}>
+                <div class="absolute inset-0 grid place-items-center px-6">{props.children}</div>
             </Show>
-            <Show when={switching()}>
+            <Show when={switching() && connected() && !error()}>
                 <div
                     class="browser-loading pointer-events-none absolute inset-0 bg-bg/40"
                     role="status"
@@ -195,6 +224,16 @@ export function BrowserView(props: {
                         <div class="browser-loading-bar h-full w-2/5 bg-accent" />
                     </div>
                 </div>
+            </Show>
+            <Show when={error() ?? (!connected() ? t("drift.browser.viewDisconnected") : undefined)}>
+                {(message) => (
+                    <div
+                        role="status"
+                        class="fade-up absolute inset-x-4 bottom-4 mx-auto w-fit max-w-[90%] break-words rounded-lg border border-edge bg-overlay px-3 py-2 text-xs text-ink-muted shadow-lg"
+                    >
+                        {message()}
+                    </div>
+                )}
             </Show>
         </div>
     );

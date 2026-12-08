@@ -45,7 +45,7 @@ export function createSessionActions(context: ActionContext, allPages: SessionLi
     /// Permanent deletion; true only once the engine confirms the row is gone.
     async function purgeSession(id: string) {
         try {
-            await requireClient().deleteSession(id);
+            await requireClient().deleteSession(id, true);
             set(produce((draft) => purge(draft, id)));
             return true;
         } catch (cause) {
@@ -55,14 +55,14 @@ export function createSessionActions(context: ActionContext, allPages: SessionLi
     }
 
     /** The archive purge: the engine deletes only what is still archived, so a thread restored meanwhile is `kept`. */
-    async function purgeArchivedSession(id: string): Promise<ArchivePurge> {
+    async function purgeArchivedSession(id: string, keepWorktree = false): Promise<ArchivePurge> {
         try {
-            await requireClient().purgeArchivedSession(id);
+            await requireClient().purgeArchivedSession(id, keepWorktree);
             set(produce((draft) => purge(draft, id)));
             return "deleted";
         } catch (cause) {
             if (cause instanceof EngineError && cause.status === 404) return "deleted";
-            if (cause instanceof EngineError && cause.status === 409) return "kept";
+            if (cause instanceof EngineError && cause.status === 409 && cause.code === "active") return "kept";
             return "failed";
         }
     }

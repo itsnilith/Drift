@@ -99,6 +99,8 @@ export function SessionMenu(props: {
     onBackup: () => void;
     onFork: () => void;
     onArchive: () => void;
+    onEdit: () => void;
+    onDelete: () => void;
     onClose: () => void;
 }) {
     const [choosing, setChoosing] = createSignal(false);
@@ -111,7 +113,7 @@ export function SessionMenu(props: {
                 (!source || normalizeDir(workspace.path) !== normalizeDir(source.path)),
         );
     };
-    const height = () => (choosing() ? Math.min(320, 84 + Math.max(1, targets().length) * 36) : 84);
+    const height = () => (choosing() ? Math.min(320, 148 + Math.max(1, targets().length) * 36) : 148);
     const position = () => fixedMenuPosition(props.state.x, props.state.y, 212, height());
 
     return (
@@ -160,6 +162,21 @@ export function SessionMenu(props: {
                     <MenuItem label={t("drift.thread.noOtherWorkspaces")} disabled onClick={() => {}} />
                 </Show>
             </Show>
+            <MenuItem
+                label={t("common.edit")}
+                onClick={() => {
+                    props.onEdit();
+                    props.onClose();
+                }}
+            />
+            <MenuItem
+                label={t("drift.thread.delete")}
+                danger
+                onClick={() => {
+                    props.onDelete();
+                    props.onClose();
+                }}
+            />
         </MenuSurface>
     );
 }

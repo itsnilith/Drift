@@ -5,7 +5,7 @@ import { EngineError } from "./native/client";
 import { putSession } from "./store";
 import { t } from "../state/i18n";
 
-import type { AgentInfo, CommandInfo, McpServerConfig, McpServerStatus } from "./store";
+import type { AgentInfo, CommandInfo, EngineState, McpServerConfig, McpServerStatus } from "./store";
 import type { ActionContext } from "./actions-context";
 import type {
     BrowserCredentialInput,
@@ -114,12 +114,20 @@ export function createConfigActions({ requireClient, state, set, workspaces, not
     async function setAutoAcceptAll(autoAcceptAll: boolean) {
         const settings = await requireClient().putSettings({ autoAcceptAll });
         set("autoAcceptAll", !!settings.autoAcceptAll);
+        set("approvalMode", settings.approvalMode ?? (settings.autoAcceptAll ? "full" : "ask"));
+    }
+
+    async function setApprovalMode(approvalMode: EngineState["approvalMode"]) {
+        const settings = await requireClient().putSettings({ approvalMode });
+        set("autoAcceptAll", !!settings.autoAcceptAll);
+        set("approvalMode", settings.approvalMode ?? (settings.autoAcceptAll ? "full" : "ask"));
     }
 
     /** Settings the UI shows from the engine; auto-accept the webview once kept is handed over the first time. */
     async function refreshEngineSettings() {
         const settings = await requireClient().settings();
         set("autoAcceptAll", !!settings.autoAcceptAll);
+        set("approvalMode", settings.approvalMode ?? (settings.autoAcceptAll ? "full" : "ask"));
         await handOverAutoAccept(async (kept) => {
             if (kept.all && !settings.autoAcceptAll) await setAutoAcceptAll(true);
 
@@ -329,6 +337,7 @@ export function createConfigActions({ requireClient, state, set, workspaces, not
         setAutoAccept,
         setSessionAccount,
         setAutoAcceptAll,
+        setApprovalMode,
         refreshEngineSettings,
         refreshAgents,
         basePrompts: () => requireClient().basePrompts(),

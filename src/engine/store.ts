@@ -195,6 +195,7 @@ export type EngineState = {
     engineRestarting: boolean;
     /** Every session answers its own asks (Settings), as the engine has it. */
     autoAcceptAll: boolean;
+    approvalMode: "ask" | "safe" | "full";
 };
 
 let storedLinks: Record<string, string> | undefined;
@@ -278,6 +279,7 @@ export function createEngineState() {
         engineError: "",
         engineRestarting: false,
         autoAcceptAll: false,
+        approvalMode: "ask",
         cursors: {},
         revisions: {},
         version: "",

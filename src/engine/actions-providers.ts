@@ -2,8 +2,8 @@ import { applyProviderCatalog } from "../state/provider-cache";
 import { errorMessage } from "./actions-context";
 import { t } from "../state/i18n";
 
-import type { ProviderAuthMethod } from "./provider-auth";
 import type { CustomProviderInput, LocalServerInput } from "./native/client";
+import type { ProviderAuthMethod } from "./provider-auth";
 import type { ActionContext } from "./actions-context";
 import type { ProviderAuthResult } from "./actions";
 import type { components } from "./native/types";

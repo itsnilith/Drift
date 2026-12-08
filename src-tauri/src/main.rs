@@ -122,6 +122,7 @@ fn commands() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
     // generate_handler! resolves command helper macros in their defining module, not through ordinary re-exports.
     tauri::generate_handler![
         native::native_engine_status,
+        native::provider_key_display,
         fonts::system_fonts,
         opencode_import::opencode_import_summary,
         updater::check_update,

@@ -378,6 +378,7 @@ impl Catalog {
     /// The user's providers over models.dev's: a base URL re-points one, listed models join it, and a
     /// new id becomes an OpenAI-compatible route.
     pub fn with_user(mut self, user: &BTreeMap<String, ProviderConfig>) -> Self {
+        let known = self.providers.clone();
         for (id, config) in user {
             let info = self.providers.entry(id.clone()).or_insert_with(|| ProviderInfo {
                 id: id.clone(),
@@ -397,12 +398,19 @@ impl Catalog {
                 info.env = vec![env.clone()];
             }
 
-            info.models.extend(
-                config
-                    .models
-                    .iter()
-                    .map(|(model, listed)| (model.clone(), user_model(model, listed))),
-            );
+            info.models.extend(config.models.iter().map(|(model, listed)| {
+                let declared = known
+                    .get(id)
+                    .and_then(|provider| provider.models.get(model))
+                    .or_else(|| {
+                        let (vendor, name) = model.split_once('/').unwrap_or(("", model));
+                        known
+                            .get(vendor)
+                            .and_then(|provider| provider.models.get(name))
+                            .or_else(|| known.values().find_map(|provider| provider.models.get(model)))
+                    });
+                (model.clone(), user_model(model, listed, declared))
+            }));
 
             // A window the user's machine or plan cannot hold is kept to their limit.
             if let Some(limit) = config.context_limit.filter(|limit| *limit > 0) {
@@ -434,6 +442,34 @@ impl Catalog {
 #[cfg(test)]
 mod overlay_tests {
     use super::*;
+
+    #[test]
+    fn a_gateway_inherits_vision_but_can_override_it() {
+        let base = Catalog::bundled();
+        let model = base.providers["openai"]
+            .models
+            .values()
+            .find(|model| model.attachment)
+            .unwrap();
+        let name = format!("openai/{}", model.id);
+        let user = |images| {
+            BTreeMap::from([(
+                "gateway".to_owned(),
+                ProviderConfig {
+                    models: BTreeMap::from([(
+                        name.clone(),
+                        ProviderModel {
+                            images,
+                            ..Default::default()
+                        },
+                    )]),
+                    ..Default::default()
+                },
+            )])
+        };
+        assert!(base.clone().with_user(&user(None)).providers["gateway"].models[&name].attachment);
+        assert!(!base.with_user(&user(Some(false))).providers["gateway"].models[&name].attachment);
+    }
 
     #[test]
     fn a_context_limit_holds_every_model_of_the_provider_to_it() {
@@ -498,13 +534,15 @@ mod overlay_tests {
 }
 
 /// Builds a user-listed model without inventing reasoning modes or prices the config did not give.
-fn user_model(id: &str, listed: &ProviderModel) -> Model {
+fn user_model(id: &str, listed: &ProviderModel, declared: Option<&Model>) -> Model {
     Model {
         id: id.into(),
         name: listed.name.clone().unwrap_or_else(|| id.into()),
-        family: String::new(),
-        attachment: listed.images,
-        pdf: false,
+        family: declared.map(|model| model.family.clone()).unwrap_or_default(),
+        attachment: listed
+            .images
+            .unwrap_or_else(|| declared.is_some_and(|model| model.attachment)),
+        pdf: listed.pdf.unwrap_or_else(|| declared.is_some_and(|model| model.pdf)),
         temperature: true,
         release_date: String::new(),
         limit: Limit {

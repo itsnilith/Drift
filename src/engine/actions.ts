@@ -204,6 +204,7 @@ export function createActions(
     async function startBrowser(sessionId: string) {
         try {
             putBrowser(set, await requireClient().startBrowser(sessionId));
+            return true;
         } catch (cause) {
             notice({
                 id: `browser-start-${sessionId}`,
@@ -211,6 +212,7 @@ export function createActions(
                 message: errorMessage(cause),
                 variant: "error",
             });
+            return false;
         }
     }
 

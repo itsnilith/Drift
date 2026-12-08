@@ -125,6 +125,7 @@ fn grants_key(workspace_id: &str) -> String {
 /// The rules the user keeps in Settings, for every workspace, checked after drift.json's.
 const PERMISSION_RULES_KEY: &str = "permissionRules";
 const AUTO_ACCEPT_ALL_KEY: &str = "autoAcceptAll";
+const APPROVAL_MODE_KEY: &str = "approvalMode";
 
 impl Engine {
     pub fn open(data_dir: &Path) -> Result<Arc<Self>, Error> {
@@ -155,7 +156,13 @@ impl Engine {
         permissions.save_grants_with(Box::new(move |workspace, grants| {
             let _ = saving.set_setting(&grants_key(workspace), &grants);
         }));
-        permissions.load_auto_accept_all(store.setting(AUTO_ACCEPT_ALL_KEY)?.unwrap_or(false));
+        permissions.load_approval_mode(store.setting(APPROVAL_MODE_KEY)?.unwrap_or_else(|| {
+            if store.setting(AUTO_ACCEPT_ALL_KEY).ok().flatten().unwrap_or(false) {
+                permission::ApprovalMode::Full
+            } else {
+                permission::ApprovalMode::Ask
+            }
+        }));
 
         let mcp = mcp::Servers::new(credentials.clone(), store.clone());
         let background_limit = session::tasks::stored_background_limit(&store);
@@ -227,7 +234,11 @@ impl Engine {
 
     /// Whether every session answers its own asks (Settings), else only those that chose to.
     pub fn auto_accept_all(&self) -> bool {
-        self.store.setting(AUTO_ACCEPT_ALL_KEY).ok().flatten().unwrap_or(false)
+        self.approval_mode() == permission::ApprovalMode::Full
+    }
+
+    pub(crate) fn approval_mode(&self) -> permission::ApprovalMode {
+        *self.permissions.mode.lock().unwrap()
     }
 
     /// Auto-accept for one session, stored on it; `None` when there is no such session.
@@ -247,9 +258,16 @@ impl Engine {
 
     /// Auto-accept for every session (Settings).
     pub fn set_auto_accept_all(&self, on: bool) -> rusqlite::Result<()> {
-        self.store.set_setting(AUTO_ACCEPT_ALL_KEY, &on)?;
-        self.permissions.set_auto_accept(&self.hub, None, on);
+        self.set_approval_mode(if on {
+            permission::ApprovalMode::Full
+        } else {
+            permission::ApprovalMode::Ask
+        })
+    }
 
+    pub(crate) fn set_approval_mode(&self, mode: permission::ApprovalMode) -> rusqlite::Result<()> {
+        self.store.set_setting(APPROVAL_MODE_KEY, &mode)?;
+        self.permissions.set_approval_mode(&self.hub, mode);
         Ok(())
     }
 

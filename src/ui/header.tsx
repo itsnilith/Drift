@@ -1,19 +1,18 @@
-import { openTranscriptFind, TranscriptFindBar, transcriptFindOpen } from "./transcript-find";
 import { IconArrowUp, IconBranch, IconDiff, IconGlobe, IconMenu, IconPanelLeft, IconSearch } from "./icons";
+import { openTranscriptFind, TranscriptFindBar, transcriptFindOpen } from "./transcript-find";
 import { closeReview, openReview, reviewPanel, rightPanelOpen } from "../state/panels";
 import { createMediaQuery, smallScreenQuery, touchInput } from "../state/screen";
 import { createEffect, createSignal, onCleanup, onMount, Show } from "solid-js";
+import { setToolsPaneOpen, toolsPaneOpen } from "../state/tools-pane";
 import { selectedSession, selectSession } from "../state/selection";
 import { showSidebar, sidebarHidden } from "../state/navigation";
 import { onKeybind, withShortcut } from "../state/keybinds";
 import { nativeFrame, WindowControls } from "./titlebar";
 import { hiddenParent } from "../engine/sessions";
+import { RightToolsToggle } from "./right-tools";
 import { ContextMeter } from "./context-meter";
 import { useEngine } from "../engine";
 import { t } from "../state/i18n";
-import { RightToolsToggle } from "./right-tools";
-import { toolsPaneOpen } from "../state/tools-pane";
-import { setToolsPaneOpen } from "../state/tools-pane";
 import {
     browserPaneCollapsed,
     browserPaneShowing,
@@ -172,12 +171,12 @@ export function ChatHeader() {
                                     >
                                         <IconDiff class="size-3.5" />
                                     </button>
-                                    <BrowserToggle sessionId={current().id} />
                                 </Show>
                                 <ContextMeter sessionId={current().id} />
                             </>
                         )}
                     </Show>
+                    <BrowserToggle sessionId={selectedSession()} />
                     <RightToolsToggle />
                     <Show when={(!rightPanelOpen() && !browserPaneShowing() && !toolsPaneOpen()) || narrow()}>
                         <WindowControls />
@@ -189,11 +188,11 @@ export function ChatHeader() {
 }
 
 /** Opens the conversation's browser, then shows or hides its pane; hiding leaves the browser running. */
-function BrowserToggle(props: { sessionId: string }) {
+function BrowserToggle(props: { sessionId: string | null }) {
     const engine = useEngine();
     const [starting, setStarting] = createSignal(false);
-    const running = () => !!engine.state.browsers[props.sessionId];
-    const open = () => running() && !browserPaneCollapsed(props.sessionId);
+    const running = () => !!engine.state.browsers[props.sessionId ?? ""];
+    const open = () => !!props.sessionId && running() && !browserPaneCollapsed(props.sessionId);
 
     function title() {
         if (!running()) return withShortcut(t("drift.browser.open"), "toggleBrowser");
@@ -205,16 +204,34 @@ function BrowserToggle(props: { sessionId: string }) {
 
     // A new browser opens its pane when the engine reports it.
     async function toggle() {
+        if (starting()) return;
+        const id = props.sessionId;
         setToolsPaneOpen(false);
-        if (running()) {
-            if (open()) collapseBrowserPane(props.sessionId);
-            else expandBrowserPane(props.sessionId);
+        if (id && running()) {
+            if (open()) collapseBrowserPane(id);
+            else expandBrowserPane(id);
             return;
         }
 
         setStarting(true);
-        await engine.actions.startBrowser(props.sessionId);
-        setStarting(false);
+        try {
+            if (id) await engine.actions.startBrowser(id);
+            else await startInNewThread();
+        } catch {
+            // Creating the thread failed; the button stays available for a retry.
+        } finally {
+            setStarting(false);
+        }
+    }
+
+    async function startInNewThread() {
+        const created = await engine.actions.newSession();
+        if (!created) return;
+        if (!(await engine.actions.startBrowser(created.id))) {
+            await created.discard();
+            return;
+        }
+        if (!selectedSession()) selectSession(created.id);
     }
 
     return (

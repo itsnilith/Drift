@@ -1,5 +1,5 @@
 use super::policy::fallback;
-use super::{Compiled, Decision, Grant, Permissions, Policies, Policy};
+use super::{ApprovalMode, Compiled, Decision, Grant, Permissions, Policies, Policy};
 use crate::tool::Ask;
 
 struct CommandDecision<'a> {
@@ -43,6 +43,7 @@ impl Permissions {
             );
         }
         if ask.kind != "bash" {
+            let safe = ask.safe_to_auto_approve && *self.mode.lock().unwrap() == ApprovalMode::Safe;
             return self.decide_target(
                 session_id,
                 workspace,
@@ -50,7 +51,7 @@ impl Permissions {
                     kind: &ask.kind,
                     targets: &ask.targets(),
                     wildcards: true,
-                    default: fallback(ask.default_allow),
+                    default: fallback(ask.default_allow || safe),
                 },
             );
         }

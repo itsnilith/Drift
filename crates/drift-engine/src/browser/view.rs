@@ -86,9 +86,16 @@ pub enum ViewInput {
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum Notice {
     /// The CSS cursor the page shows under the pane's pointer.
-    Cursor { cursor: String },
+    Cursor {
+        cursor: String,
+    },
     /// Text this pane's click or shortcut copied in the browser, for the pane to put on its user's clipboard.
-    Copied { text: String },
+    Copied {
+        text: String,
+    },
+    Error {
+        message: String,
+    },
 }
 
 /// Applies the pane's input in the order it was sent. Moves and wheel turns that queued while the browser was busy
@@ -113,7 +120,10 @@ pub(crate) async fn apply_inputs(
                     .ok(),
                 false => None,
             };
-            let _ = driver.input(input).await;
+            if let Err(message) = driver.input(input).await {
+                let _ = notices.send(Notice::Error { message });
+                continue;
+            }
             if let Some(before) = before {
                 let follow = Follow {
                     driver: driver.clone(),

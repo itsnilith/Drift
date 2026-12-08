@@ -244,6 +244,14 @@
         border-left: 0;
     }
 
+    .app-shell .browser-side-panel {
+        max-width: none;
+    }
+
+    .app-shell .side-panel-collapsed {
+        transform: translateX(100%);
+    }
+
     .settings-dialog.settings-dialog {
         width: 100%;
         height: 100%;

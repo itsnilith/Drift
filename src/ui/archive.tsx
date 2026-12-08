@@ -1,13 +1,15 @@
-import { createEffect, For, onCleanup, onMount, Show, untrack, type JSX } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show, untrack, type JSX } from "solid-js";
 import { actionFailed, archiveFailed, WorkspaceIcon } from "./workspaces";
 import { activateModal, closeOnBackdropPointerDown } from "./modal";
+import { IconRestore, IconTrash, IconX } from "./icons";
 import { selectSession } from "../state/selection";
-import { IconRestore, IconX } from "./icons";
+import { ConfirmAction } from "./confirm-action";
 import { Portal } from "solid-js/web";
 import { useEngine } from "../engine";
 import { t } from "../state/i18n";
 import {
     archivedSessions,
+    deleteArchivedSession,
     removedWorkspaces,
     restoreWorkspace,
     selectWorkspace,
@@ -19,10 +21,33 @@ import type { Workspace } from "../state/store";
 
 const purgeAge = 7 * 24 * 60 * 60 * 1000;
 
-export function ArchiveModal(props: { onClose: () => void }) {
+export function ArchiveModal(props: { onClose: () => void; threadsOnly?: boolean; onChange?: () => void }) {
     const engine = useEngine();
     let dialog!: HTMLDivElement;
     const allWorkspaces = () => [...workspaces(), ...removedWorkspaces()];
+    const [deleting, setDeleting] = createSignal<string>();
+    const [restoring, setRestoring] = createSignal<string>();
+    const threads = createMemo(() => {
+        const entries = new Map(archivedSessions().map((entry) => [entry.sessionId, entry]));
+        for (const session of Object.values(engine.state.sessions)) {
+            if (session.archivedAt && !entries.has(session.id)) {
+                entries.set(session.id, {
+                    sessionId: session.id,
+                    workspaceId: session.workspaceId,
+                    archivedAt: session.archivedAt,
+                });
+            }
+        }
+        return [...entries.values()].sort((a, b) => b.archivedAt - a.archivedAt);
+    });
+    const threadTitle = (id: string) => engine.state.sessions[id]?.title || t("drift.thread.untitled");
+    async function deleteThread(id: string) {
+        const result = await deleteArchivedSession(id, (sessionId) =>
+            engine.actions.purgeArchivedSession(sessionId, true),
+        );
+        if (result === "failed") throw new Error(t("drift.thread.deleteFailed"));
+        props.onChange?.();
+    }
     onMount(() => onCleanup(activateModal(dialog, props.onClose)));
     createEffect(() => {
         if (engine.state.connection !== "online") return;
@@ -40,15 +65,21 @@ export function ArchiveModal(props: { onClose: () => void }) {
     }
 
     async function restoreThread(sessionId: string, workspaceId: string) {
+        if (restoring()) return;
+        setRestoring(sessionId);
         try {
             await unarchiveSession(sessionId, engine.actions.setArchived);
         } catch (cause) {
             return archiveFailed(engine, cause);
+        } finally {
+            setRestoring(undefined);
         }
+        props.onChange?.();
         const workspace = allWorkspaces().find((entry) => entry.id === workspaceId);
         if (workspace?.removedAt) {
             if (!(await restore(workspace))) return;
-        } else if (workspace) selectWorkspace(workspace.id);
+        } else if (workspace && !props.threadsOnly) selectWorkspace(workspace.id);
+        if (props.threadsOnly) return;
         selectSession(sessionId);
         props.onClose();
     }
@@ -57,7 +88,7 @@ export function ArchiveModal(props: { onClose: () => void }) {
         <Portal>
             <div
                 data-modal-layer
-                class="fixed inset-0 z-30 flex items-center justify-center bg-black/50"
+                class="fixed inset-0 z-40 flex items-center justify-center bg-black/50"
                 onPointerDown={(event) => closeOnBackdropPointerDown(event, props.onClose, dialog)}
             >
                 <div
@@ -83,7 +114,7 @@ export function ArchiveModal(props: { onClose: () => void }) {
                         </button>
                     </div>
                     <div class="min-h-0 flex-1 space-y-5 overflow-y-auto p-4">
-                        <Show when={removedWorkspaces().length > 0}>
+                        <Show when={!props.threadsOnly && removedWorkspaces().length > 0}>
                             <ArchiveSection title={t("drift.sidebar.workspaces")}>
                                 <For each={removedWorkspaces()}>
                                     {(workspace) => (
@@ -99,30 +130,42 @@ export function ArchiveModal(props: { onClose: () => void }) {
                                 </For>
                             </ArchiveSection>
                         </Show>
-                        <Show when={archivedSessions().length > 0}>
+                        <Show when={threads().length > 0}>
                             <ArchiveSection title={t("drift.archive.threads")}>
-                                <For each={archivedSessions()}>
+                                <For each={threads()}>
                                     {(entry) => {
                                         const workspace = () =>
                                             allWorkspaces().find((item) => item.id === entry.workspaceId);
-                                        const session = () => engine.state.sessions[entry.sessionId];
                                         return (
                                             <ArchiveRow
-                                                title={session()?.title || t("drift.thread.untitled")}
+                                                title={threadTitle(entry.sessionId)}
                                                 detail={`${workspace()?.name ?? t("drift.archive.unknownWorkspace")} · ${expiry(entry.archivedAt)}`}
                                                 onRestore={() => void restoreThread(entry.sessionId, entry.workspaceId)}
+                                                disabled={!!restoring()}
+                                                onDelete={() => setDeleting(entry.sessionId)}
                                             />
                                         );
                                     }}
                                 </For>
                             </ArchiveSection>
                         </Show>
-                        <Show when={removedWorkspaces().length === 0 && archivedSessions().length === 0}>
+                        <Show when={(props.threadsOnly || removedWorkspaces().length === 0) && threads().length === 0}>
                             <div class="py-10 text-center text-sm text-ink-faint">{t("drift.archive.empty")}</div>
                         </Show>
                     </div>
                 </div>
             </div>
+            <Show when={deleting()}>
+                {(id) => (
+                    <ConfirmAction
+                        title={t("drift.thread.delete")}
+                        description={t("drift.thread.deleteConfirm", { title: threadTitle(id()) })}
+                        action={t("drift.thread.delete")}
+                        onClose={() => setDeleting(undefined)}
+                        onConfirm={() => deleteThread(id())}
+                    />
+                )}
+            </Show>
         </Portal>
     );
 }
@@ -138,7 +181,14 @@ function ArchiveSection(props: { title: string; children: JSX.Element }) {
     );
 }
 
-function ArchiveRow(props: { title: string; detail: string; icon?: JSX.Element; onRestore: () => void }) {
+function ArchiveRow(props: {
+    title: string;
+    detail: string;
+    icon?: JSX.Element;
+    onRestore: () => void;
+    onDelete?: () => void;
+    disabled?: boolean;
+}) {
     return (
         <div class="flex items-center gap-3 rounded-lg border border-transparent px-3 py-2.5 hover:border-edge hover:bg-raised/50">
             {props.icon}
@@ -148,11 +198,24 @@ function ArchiveRow(props: { title: string; detail: string; icon?: JSX.Element; 
             </div>
             <button
                 title={t("drift.titlebar.restore")}
+                aria-label={t("drift.titlebar.restore")}
+                disabled={props.disabled}
                 class="flex size-8 shrink-0 items-center justify-center rounded-md text-ink-faint transition-colors hover:bg-overlay hover:text-ink"
                 onClick={() => props.onRestore()}
             >
                 <IconRestore />
             </button>
+            <Show when={props.onDelete}>
+                <button
+                    title={t("drift.thread.delete")}
+                    aria-label={t("drift.thread.delete")}
+                    disabled={props.disabled}
+                    class="flex size-8 shrink-0 items-center justify-center rounded-md text-danger transition-colors hover:bg-danger/10 disabled:opacity-40"
+                    onClick={() => props.onDelete?.()}
+                >
+                    <IconTrash class="size-4" />
+                </button>
+            </Show>
         </div>
     );
 }

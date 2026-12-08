@@ -13,6 +13,8 @@ export type BrowserViewHandlers = {
     onCopied: (text: string) => void;
     /** The socket opened, first or after a drop: input sent before it was lost. */
     onOpen: () => void;
+    onClose: () => void;
+    onError: (message: string) => void;
 };
 
 const retryMs = 1000;
@@ -34,6 +36,7 @@ export function connectBrowserView(url: string, handlers: BrowserViewHandlers): 
                 const notice = decodeNotice(event.data);
                 if (notice?.type === "cursor") handlers.onCursor(notice.cursor);
                 if (notice?.type === "copied") handlers.onCopied(notice.text);
+                if (notice?.type === "error") handlers.onError(notice.message);
                 return;
             }
             if (!(event.data instanceof ArrayBuffer)) return;
@@ -42,7 +45,9 @@ export function connectBrowserView(url: string, handlers: BrowserViewHandlers): 
             if (frame) handlers.onFrame(frame);
         };
         socket.onclose = () => {
-            if (!closed) retry = setTimeout(open, retryMs);
+            if (closed) return;
+            handlers.onClose();
+            retry = setTimeout(open, retryMs);
         };
     };
     open();
@@ -76,12 +81,15 @@ export function decodeFrame(data: ArrayBuffer): BrowserFrame | undefined {
     }
 }
 
-type Notice = { type: "cursor"; cursor: string } | { type: "copied"; text: string };
+type Notice =
+    { type: "cursor"; cursor: string } | { type: "copied"; text: string } | { type: "error"; message: string };
 
 /** A text message: a cursor's CSS keyword or copied text; anything else the socket says is ignored. */
 export function decodeNotice(text: string): Notice | undefined {
     try {
-        const message = JSON.parse(text) as { type?: string; cursor?: unknown; text?: unknown };
+        const message = JSON.parse(text) as { type?: string; cursor?: unknown; text?: unknown; message?: unknown };
+        if (message.type === "error" && typeof message.message === "string")
+            return { type: "error", message: message.message };
         if (message.type === "copied" && typeof message.text === "string")
             return { type: "copied", text: message.text };
         if (message.type !== "cursor" || typeof message.cursor !== "string") return undefined;

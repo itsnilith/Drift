@@ -35,6 +35,9 @@ pub struct Ask {
     /// Default decision when no explicit rule or approval matches; never skips policy evaluation.
     #[serde(skip)]
     pub default_allow: bool,
+    /// The safe preset may allow this operation when no explicit rule matches it.
+    #[serde(skip)]
+    pub safe_to_auto_approve: bool,
     /// Why a shell line would not run unasked, for the approval to say (auto-accept never answers it).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<Reason>,
@@ -72,6 +75,7 @@ impl Ask {
             relative: None,
             diff: None,
             default_allow: false,
+            safe_to_auto_approve: false,
             reason: None,
         }
     }

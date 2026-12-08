@@ -60,6 +60,7 @@ pub(super) struct EngineSettings {
     /// Every session answers its own asks; only a deny rule still refuses. Left out of a PUT, it stays as it is.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub auto_accept_all: Option<bool>,
+    pub approval_mode: crate::permission::ApprovalMode,
     /// Registries besides the built-in ones, for a team's own plugins, skills and MCP servers. Left out of a PUT, they stay as they are.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub registry_sources: Option<Vec<RegistrySource>>,
@@ -106,6 +107,8 @@ pub(super) struct EngineSettingsInput {
     #[serde(default)]
     pub auto_accept_all: Option<bool>,
     #[serde(default)]
+    pub approval_mode: Option<crate::permission::ApprovalMode>,
+    #[serde(default)]
     pub registry_sources: Option<Vec<SourceInput>>,
     #[serde(default)]
     pub prompt_cache: Option<PromptCache>,
@@ -131,6 +134,7 @@ fn current(engine: &Engine) -> EngineSettings {
         // The stored choice, so turning background processes back on restores it.
         shell_handoff: Some(engine.store.setting(HANDOFF_KEY).ok().flatten().unwrap_or(true)),
         auto_accept_all: Some(engine.auto_accept_all()),
+        approval_mode: engine.approval_mode(),
         registry_sources: Some(engine.registry_sources()),
         prompt_cache: Some(engine.prompt_cache()),
         provider_options: Some(engine.provider_options()),
@@ -170,7 +174,9 @@ pub(super) async fn put(
     if let Some(on) = body.shell_handoff {
         engine.store.set_setting(HANDOFF_KEY, &on)?;
     }
-    if let Some(on) = body.auto_accept_all {
+    if let Some(mode) = body.approval_mode {
+        engine.set_approval_mode(mode)?;
+    } else if let Some(on) = body.auto_accept_all {
         engine.set_auto_accept_all(on)?;
     }
     if let Some(on) = body.resume_turns {

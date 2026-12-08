@@ -72,9 +72,9 @@ behind it for the call's 60-second timeout.
 
 Camoufox makes a tab usable only about 2 s after it is announced (Firefox, in 20 ms), and a navigate on it
 waits for that too, so one blank tab is kept ready out of sight: a new tab, the pane's + or the agent's, takes
-it at once and the next is made in the background. Even an unwaited (`wait: "none"`) navigate is answered only
-once the server responds, so the pane's address bar, back, forward and reload run beside its input and the
-page's load events tell the rest; the agent's navigate still waits for the load. Pictures are taken apart from
+it at once and the next is made in the background. The pane sends navigation with `wait: "none"` and shows
+protocol errors in the panel. Page load events update the tab as it navigates. The agent's navigate still
+waits for the load. Pictures are taken apart from
 the browser's events, and the page's CSS size is asked again only when the picture's size changes, a load
 finishes, or a shortcut or Ctrl+wheel may have zoomed. A pane key is sent with the modifiers it was pressed
 with held around it, so Ctrl+C copies even when Control went down before the pane had the focus.

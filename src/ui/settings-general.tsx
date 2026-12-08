@@ -267,17 +267,6 @@ export function GeneralSection() {
 
             <SettingsGroup title={t("settings.agents.title")}>
                 <SettingsRow
-                    title={t("command.permissions.autoaccept.enable")}
-                    description={t("toast.permissions.autoaccept.on.description")}
-                    onClick={() => void engine.actions.setAutoAcceptAll(!engine.state.autoAcceptAll)}
-                >
-                    <Toggle
-                        label={t("command.permissions.autoaccept.enable")}
-                        checked={engine.state.autoAcceptAll}
-                        onChange={() => void engine.actions.setAutoAcceptAll(!engine.state.autoAcceptAll)}
-                    />
-                </SettingsRow>
-                <SettingsRow
                     title={t("settings.general.row.reasoningSummaries.title")}
                     description={t("settings.general.row.reasoningSummaries.description")}
                     onClick={() => setShowReasoning(!showReasoning())}

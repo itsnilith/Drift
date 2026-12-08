@@ -90,6 +90,23 @@ impl Native {
     }
 }
 
+#[tauri::command]
+pub(crate) fn provider_key_display(
+    native: State<Native>,
+    window: tauri::WebviewWindow,
+    provider: String,
+    reveal: bool,
+) -> Option<String> {
+    if window.label() != "main" {
+        return None;
+    }
+    native.engine.credentials.api_key(&provider, &[]).map(
+        |key| {
+            if reveal { key } else { "•".repeat(key.chars().count()) }
+        },
+    )
+}
+
 pub(crate) fn stop(app: &AppHandle) {
     let native = app.state::<Native>();
     // On unix a process group outlives Drift unless it is ended here; Windows ends it with its job.

@@ -1,6 +1,28 @@
 use super::*;
 
 #[tokio::test]
+async fn safe_approval_allows_routine_browser_requests_and_keeps_other_prompts() {
+    use crate::permission::ApprovalMode;
+    use crate::tool::Ask;
+
+    let h = harness().await;
+    let mut page = Ask::new("browser", "example.com", "Open page");
+    page.safe_to_auto_approve = true;
+    let interaction = Ask::new("browser", "example.com", "Submit form");
+    let decide = |ask: &Ask| h.engine.permissions.decide_now(&h.session.id, &Policy::default(), ask);
+
+    h.engine.set_approval_mode(ApprovalMode::Ask).unwrap();
+    assert_eq!(decide(&page), Decision::Ask);
+    h.engine.set_approval_mode(ApprovalMode::Safe).unwrap();
+    assert_eq!(decide(&page), Decision::Allow);
+    assert_eq!(decide(&interaction), Decision::Ask);
+    h.engine.set_approval_mode(ApprovalMode::Full).unwrap();
+    assert_eq!(decide(&interaction), Decision::Allow);
+    rule(&h, "browser", "example.com", Decision::Deny);
+    assert_eq!(decide(&page), Decision::Deny);
+}
+
+#[tokio::test]
 async fn auto_accept_answers_every_ask_and_only_a_deny_rule_still_refuses() {
     let h = harness().await;
     asks_for(&h, "bash");

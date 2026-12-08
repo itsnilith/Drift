@@ -81,7 +81,7 @@ export function initWorkspaces() {
 
 async function loadWorkspaces() {
     // The opencode import can add workspaces after this first load.
-    void shellEvents()?.listen("workspaces-changed", () => void refreshWorkspaces());
+    void shellEvents()?.listen("workspaces-changed", () => void refreshWorkspaces(true));
 
     try {
         await refreshWorkspaces(true);
@@ -221,6 +221,17 @@ export function unarchiveSession(sessionId: string, inEngine: ArchiveInEngine) {
         await inEngine(sessionId, false);
         await driftStore.unarchiveSession(sessionId);
         await refreshArchives();
+    });
+}
+
+export function deleteArchivedSession(sessionId: string, removeSession: (id: string) => Promise<ArchivePurge>) {
+    return inArchiveQueue(async () => {
+        const result = await removeSession(sessionId);
+        if (result !== "failed") {
+            await driftStore.unarchiveSession(sessionId);
+            await refreshArchives();
+        }
+        return result;
     });
 }
 

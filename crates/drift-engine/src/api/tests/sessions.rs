@@ -213,6 +213,23 @@ async fn the_archive_purge_never_deletes_a_session_that_was_restored() {
 }
 
 #[tokio::test]
+async fn manual_deletion_removes_the_session_and_spooled_logs_but_keeps_workspace_files() {
+    let harness = harness().await;
+    let (_, id) = session_with_model(&harness).await;
+    let output = harness.directory.0.join("tool-output").join(&id);
+    std::fs::create_dir_all(&output).unwrap();
+    std::fs::write(output.join("command.log"), "session output").unwrap();
+    let document = harness.directory.0.join("ws").join("edited.txt");
+    std::fs::write(&document, "keep my edits").unwrap();
+
+    let url = format!("/sessions/{id}?keep_worktree=true");
+    assert_eq!(harness.delete(&url).send().await.unwrap().status(), 204);
+    assert!(harness.engine.store.session(&id).unwrap().is_none());
+    assert!(!output.exists());
+    assert_eq!(std::fs::read_to_string(document).unwrap(), "keep my edits");
+}
+
+#[tokio::test]
 async fn a_removed_workspaces_purge_deletes_its_conversations_and_history_and_nothing_in_use() {
     let harness = harness().await;
     let (workspace_id, session_id) = session_with_model(&harness).await;

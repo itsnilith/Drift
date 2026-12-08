@@ -128,7 +128,7 @@ function Switcher(props: { switching: Switching }) {
 
     const shown = () =>
         switcher().current
-            ? computers().find((computer) => computer.id === switcher().current)?.name ?? t("drift.computers.thisPc")
+            ? (computers().find((computer) => computer.id === switcher().current)?.name ?? t("drift.computers.thisPc"))
             : "Drift";
     const choose = (id: string | undefined) => {
         setMenu(undefined);

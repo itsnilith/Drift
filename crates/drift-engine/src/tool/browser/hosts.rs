@@ -98,7 +98,7 @@ fn asked_scheme(url: &str) -> Option<String> {
 
 /// Dev servers and intranet names may run unasked. Scheme pages must not: a token without a dot looks private.
 pub(super) fn allow_unasked(host: &str) -> bool {
-    is_private(host) && asked_scheme(host).is_none()
+    host != "file" && is_private(host) && asked_scheme(host).is_none()
 }
 
 /// The user's own machine or network: loopback, private addresses, and intranet names (one label, `.local` and
@@ -144,7 +144,7 @@ mod tests {
         assert_eq!(host("https://[::1]:8080/"), Some("::1".into()));
         assert_eq!(host("file:///C:/site/index.html"), Some("file".into()));
         assert_eq!(host("about:blank"), None);
-        assert!(allow_unasked("file"));
+        assert!(!allow_unasked("file"));
     }
 
     #[test]

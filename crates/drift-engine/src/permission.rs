@@ -10,6 +10,15 @@ mod tests;
 pub use grants::Grant;
 pub use policy::{Compiled, Decision, Policies, Policy, Rule};
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ApprovalMode {
+    #[default]
+    Ask,
+    Safe,
+    Full,
+}
+
 use crate::event::{Event, Hub};
 use crate::id;
 use crate::tool::Ask;
@@ -83,7 +92,7 @@ pub struct Permissions {
     /// Sessions answering their own asks (`Session::auto_accept`); their subagents too.
     auto: Mutex<std::collections::HashSet<String>>,
     /// Every session answers its own asks.
-    auto_all: std::sync::atomic::AtomicBool,
+    pub(crate) mode: Mutex<ApprovalMode>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -113,7 +122,7 @@ impl Permissions {
             parents: Mutex::default(),
             pending: Mutex::default(),
             auto: Mutex::default(),
-            auto_all: std::sync::atomic::AtomicBool::new(false),
+            mode: Mutex::default(),
         }
     }
 
@@ -123,7 +132,7 @@ impl Permissions {
         match session_id {
             Some(id) if on => drop(self.auto.lock().unwrap().insert(id.into())),
             Some(id) => drop(self.auto.lock().unwrap().remove(id)),
-            None => self.auto_all.store(on, std::sync::atomic::Ordering::SeqCst),
+            None => self.load_approval_mode(if on { ApprovalMode::Full } else { ApprovalMode::Ask }),
         }
 
         if on {
@@ -141,13 +150,17 @@ impl Permissions {
         }
     }
 
-    /// Records the stored accept-all setting at startup, when nothing is waiting to settle.
-    pub fn load_auto_accept_all(&self, on: bool) {
-        self.auto_all.store(on, std::sync::atomic::Ordering::SeqCst);
+    pub(crate) fn load_approval_mode(&self, mode: ApprovalMode) {
+        *self.mode.lock().unwrap() = mode;
+    }
+
+    pub(crate) fn set_approval_mode(&self, hub: &Hub, mode: ApprovalMode) {
+        self.load_approval_mode(mode);
+        self.settle_covered(hub);
     }
 
     fn auto_accepts(&self, session_id: &str) -> bool {
-        if self.auto_all.load(std::sync::atomic::Ordering::SeqCst) {
+        if *self.mode.lock().unwrap() == ApprovalMode::Full {
             return true;
         }
 

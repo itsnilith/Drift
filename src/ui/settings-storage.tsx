@@ -1,5 +1,6 @@
 import { SettingsGroup, SettingsRow } from "./settings-controls";
-import { For, onMount, Show } from "solid-js";
+import { createSignal, For, onMount, Show } from "solid-js";
+import { ArchiveModal } from "./archive";
 import { t } from "../state/i18n";
 import {
     compactStorage,
@@ -23,6 +24,7 @@ const tableTones: Record<string, { tone: string; label: string; hint: string }> 
 };
 
 export function StorageSection() {
+    const [managingArchive, setManagingArchive] = createSignal(false);
     onMount(() => void refreshStorageStats());
 
     const stats = storageStats;
@@ -119,12 +121,6 @@ export function StorageSection() {
 
                         <SettingsGroup title={t("drift.storage.sessions")}>
                             <SettingsRow
-                                title={t("drift.storage.sessions.total")}
-                                description={t("drift.storage.sessions.total.description")}
-                            >
-                                <span class="text-sm tabular-nums text-ink-muted">{current().sessions.total}</span>
-                            </SettingsRow>
-                            <SettingsRow
                                 title={t("drift.storage.sessions.subagent")}
                                 description={t("drift.storage.sessions.subagent.description")}
                             >
@@ -135,6 +131,12 @@ export function StorageSection() {
                                 description={t("drift.storage.sessions.archived.description")}
                             >
                                 <span class="text-sm tabular-nums text-ink-muted">{current().sessions.archived}</span>
+                                <button
+                                    class="ml-3 rounded-md border border-edge px-3 py-1.5 text-xs text-ink transition-colors hover:bg-raised"
+                                    onClick={() => setManagingArchive(true)}
+                                >
+                                    {t("drift.storage.sessions.manageArchive")}
+                                </button>
                             </SettingsRow>
                         </SettingsGroup>
                     </>
@@ -166,6 +168,13 @@ export function StorageSection() {
 
             <Show when={storageError()}>
                 <div class="text-xs text-danger">{storageError()}</div>
+            </Show>
+            <Show when={managingArchive()}>
+                <ArchiveModal
+                    threadsOnly
+                    onClose={() => setManagingArchive(false)}
+                    onChange={() => void refreshStorageStats()}
+                />
             </Show>
         </div>
     );

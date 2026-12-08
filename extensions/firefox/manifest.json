@@ -1,0 +1,15 @@
+{
+    "manifest_version": 3,
+    "name": "Drift for Firefox",
+    "version": "1.0.0",
+    "description": "Share the active Firefox page with Drift from the toolbar.",
+    "browser_specific_settings": {
+        "gecko": {
+            "id": "drift-firefox@drift.local",
+            "strict_min_version": "140.0",
+            "data_collection_permissions": { "required": ["none"] }
+        }
+    },
+    "permissions": ["activeTab", "scripting", "clipboardWrite"],
+    "action": { "default_title": "Drift", "default_popup": "popup.html" }
+}

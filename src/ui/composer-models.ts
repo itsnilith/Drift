@@ -51,8 +51,7 @@ export function connectedModelItems(state: EngineState): PickerItem[] {
             .map((model) => ({
                 id: `${provider.id}/${model.id}`,
                 label: model.name,
-                group: provider.name,
-                detail: modelDetail(provider.id, model),
+                hint: modelDetail(provider.id, model),
                 providerID: provider.id,
                 family: model.family,
                 releaseDate: model.release_date,

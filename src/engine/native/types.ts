@@ -120,6 +120,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/custom-providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listCustomProviders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/custom-providers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["saveCustomProvider"];
+        post?: never;
+        delete: operations["removeCustomProvider"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/events": {
         parameters: {
             query?: never;
@@ -1755,6 +1787,8 @@ export interface components {
         ApiKeyBody: {
             key: string;
         };
+        /** @enum {string} */
+        ApprovalMode: "ask" | "safe" | "full";
         /** @description What a call wants to do, for the permission service to judge before it runs. */
         Ask: {
             /** @description `commands` as deny rules also see them (assignments dropped, aliases spelt out), one for one. */
@@ -2080,6 +2114,23 @@ export interface components {
             password?: string | null;
             user: string;
         };
+        /** @description A custom OpenAI-compatible provider shown in Settings > Providers. */
+        CustomProvider: {
+            apiKeyConfigured: boolean;
+            baseUrl?: string | null;
+            id: string;
+            models: {
+                [key: string]: components["schemas"]["ProviderModel"];
+            };
+            name?: string | null;
+        };
+        CustomProviderInput: {
+            baseUrl: string;
+            models: {
+                [key: string]: components["schemas"]["ProviderModel"];
+            };
+            name: string;
+        };
         /** @enum {string} */
         Decision: "allow" | "deny" | "ask";
         /** @description An alert, confirm or prompt waiting on a page; nothing else runs on it until it is answered. */
@@ -2109,6 +2160,7 @@ export interface components {
         };
         /** @description Engine-wide preferences the user changes in Settings. */
         EngineSettings: {
+            approvalMode: components["schemas"]["ApprovalMode"];
             /** @description Every session answers its own asks; only a deny rule still refuses. Left out of a PUT, it stays as it is. */
             autoAcceptAll?: boolean | null;
             /** @description Compact a conversation automatically when it nears its model's context window. Left out of a PUT, it stays as it is. */
@@ -2163,6 +2215,7 @@ export interface components {
         };
         /** @description The same settings, with each source's token to store or clear, for a PUT. */
         EngineSettingsInput: {
+            approvalMode?: components["schemas"]["ApprovalMode"] | null;
             autoAcceptAll?: boolean | null;
             autoCompact?: boolean | null;
             backgroundProcesses?: boolean | null;
@@ -3219,6 +3272,38 @@ export interface components {
             /** @description A coding plan's endpoint rather than pay-as-you-go. */
             plan: boolean;
         };
+        /** @description A model of a user's provider, as the catalog needs it. */
+        ProviderModel: {
+            /**
+             * Format: int64
+             * @description Context window in tokens; 0 when unknown.
+             * @default 0
+             */
+            context: number;
+            /**
+             * @description An explicit override, or inherit the catalog's capability when omitted.
+             * @default null
+             */
+            images: boolean | null;
+            /** @default null */
+            name: string | null;
+            /**
+             * Format: int64
+             * @description Longest reply in tokens; 0 when unknown.
+             * @default 0
+             */
+            output: number;
+            /**
+             * @description An explicit override for sending whole PDFs.
+             * @default null
+             */
+            pdf: boolean | null;
+            /**
+             * @description Reasoning effort values the model accepts, in display order.
+             * @default []
+             */
+            reasoning: string[];
+        };
         /** @description One provider's options, all off by default. */
         ProviderOptions: {
             /**
@@ -4269,6 +4354,85 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Bundle"][];
                 };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listCustomProviders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomProvider"][];
+                };
+            };
+        };
+    };
+    saveCustomProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomProviderInput"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    removeCustomProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             404: {
                 headers: {
@@ -5765,6 +5929,8 @@ export interface operations {
             query?: {
                 /** @description Only while the session is still archived: the archive purge, which a restore must always win against. 409 if it is not. */
                 archived?: boolean;
+                /** @description Keep the checkout attached to a manually deleted conversation. */
+                keep_worktree?: boolean;
             };
             header?: never;
             path: {

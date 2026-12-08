@@ -505,16 +505,25 @@ impl Engine {
         } else {
             Kind::Chrome
         };
-        if self.browser_program(other).is_none() {
-            return Err("Neither Chrome nor Edge is installed, so there is no browser to open.".into());
+        if self.browser_program(other).is_some() {
+            notes.push(format!(
+                "{} is not installed, so this browser is {}.",
+                wanted.label(),
+                other.label()
+            ));
+            return Ok(other);
         }
-        notes.push(format!(
-            "{} is not installed, so this browser is {}.",
-            wanted.label(),
-            other.label()
-        ));
 
-        Ok(other)
+        if self.browser_program(Kind::Firefox).is_some() {
+            notes.push(format!(
+                "{} and {} are not installed, so this browser is Firefox.",
+                wanted.label(),
+                other.label()
+            ));
+            return Ok(Kind::Firefox);
+        }
+
+        Err("Neither Chrome, Edge nor Firefox is installed, so there is no browser to open.".into())
     }
 
     /// IE mode's profile belongs to its driver. A shared profile in use by another conversation cannot open twice,

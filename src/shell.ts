@@ -7,7 +7,8 @@ export type ShellInvoke = <T>(command: string, args?: Record<string, unknown>) =
 export type ShellWindow = {
     minimize(): void;
     toggleMaximize(): void;
-    close(): void;
+    close(): Promise<void>;
+    onCloseRequested(handler: (event: { preventDefault(): void }) => void): Promise<() => void>;
     isMaximized(): Promise<boolean>;
     onResized(handler: () => void): Promise<() => void>;
 };
