@@ -1,0 +1,7 @@
+{
+    "identifier": "computer-overlay",
+    "windows": ["computer-overlay-*"],
+    "permissions": [
+        "core:default"
+    ]
+}

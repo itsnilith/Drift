@@ -25,6 +25,13 @@ void start();
 
 async function start() {
     try {
+        const overlayWindow = (window as { __DRIFT_COMPUTER_OVERLAY__?: boolean }).__DRIFT_COMPUTER_OVERLAY__ === true;
+        if (overlayWindow || new URLSearchParams(window.location.search).has("overlay")) {
+            const { mountOverlay } = await import("./ui/computer-overlay");
+            mountOverlay(root);
+            return;
+        }
+
         await bootstrapMirror();
 
         const [{ App }, theme, selection, workspaces, navigation] = await Promise.all([

@@ -43,14 +43,17 @@
         "icon": ["icons/icon.ico"],
         "windows": {
             "nsis": {
-                "compression": "zlib"
+                "compression": "zlib",
+                "installMode": "currentUser"
             }
         },
         "externalBin": ["binaries/whisper-cli", "binaries/whisper-cli-vulkan"],
         "resources": {
             "../LICENSE": "licenses/drift-LICENSE.txt",
             "../node_modules/pdfjs-dist/LICENSE": "licenses/pdfjs-LICENSE.txt",
-            "../licenses/opencode-LICENSE.txt": "licenses/opencode-LICENSE.txt"
+            "../licenses/opencode-LICENSE.txt": "licenses/opencode-LICENSE.txt",
+            "../desktop-bridge": "desktop-bridge"
         }
     }
 }
+

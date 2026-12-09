@@ -5,6 +5,7 @@ pub mod background;
 pub mod browser;
 pub mod cloudsync;
 pub mod code_review;
+pub mod computer;
 pub mod config;
 pub mod edit;
 pub mod event;

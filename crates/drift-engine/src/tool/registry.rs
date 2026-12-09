@@ -1,6 +1,6 @@
 use super::{
-    Tool, apply_patch, bash, browser, edit, findings, generate_image, glob, grep, process, question, read, save_image,
-    skill, task, todo, webfetch, websearch, worktree, write,
+    Tool, apply_patch, bash, browser, computer, edit, findings, generate_image, glob, grep, process, question, read,
+    save_image, skill, task, todo, webfetch, websearch, worktree, write,
 };
 use crate::llm::ToolSpec;
 use crate::llm::catalog::ToolProfile;
@@ -23,6 +23,7 @@ impl Registry {
                 Arc::new(bash.clone()),
                 Arc::new(process::Process),
                 Arc::new(browser::Browser),
+                Arc::new(computer::Computer),
                 Arc::new(save_image::SaveImage),
                 Arc::new(generate_image::GenerateImage),
                 Arc::new(glob::Glob),

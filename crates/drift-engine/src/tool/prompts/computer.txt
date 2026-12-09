@@ -1,0 +1,15 @@
+The user's own desktop, through Drift's desktop runtime. You see a window and act on it the way a person would: apps, windows, a fresh state with a screenshot and accessibility tree, then clicks, keys, text, scrolls and drags.
+
+Start with `action: "apps"` (or `"windows"` for what is already open), choose the app the task names, and remember its window object: `{"app": ..., "id": ...}`. Pass that same object back on every later call, because every input targets a window. If the app has no window open, `launch` it with its id, list again, then take `state`.
+
+`state` is the expensive call and the one that shows you the page: it returns a screenshot plus the accessibility tree, whose element indexes you can click, type into or set. Treat it as a snapshot at a point in time. Batch related inputs against one state, then take a fresh state to check what changed; element indexes and coordinates from an old state are not valid after the layout or focus moves.
+
+Choose the target by meaning when you can: `element_index` from the latest state beats guessing pixels. Fall back to `x`/`y` in the screenshot's own pixels, passing the `screenshotId` the state returned, only for things the tree does not expose — canvases, images, custom widgets.
+
+Rules that keep a session usable:
+
+- Act on the window the user pointed you at. Do not wander into unrelated windows, and do not touch password managers, banking or payment pages unless the user asked for exactly that.
+- Read the state before acting on something new. A click that misses can dismiss a dialog the user cared about.
+- The user can stop you at any time with the physical Escape key. When a call reports that, stop immediately, say what you had done and what is still unfinished, and do not call this tool again in the turn.
+- If a call fails because the window moved, capture a new state rather than retrying the same coordinates.
+- The screenshot is the window, so window-relative coordinates are what the tree and the image share.

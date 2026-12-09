@@ -16,3 +16,14 @@ examples/
 releases/
 # Git worktrees for parallel branches.
 .worktrees/
+
+
+# The desktop runtime ships with the app, including its bundled node_modules.
+!desktop-bridge/runtime/node_modules/
+!desktop-bridge/runtime/node_modules/**
+
+# Never commit local credentials or conversations.
+.codex/
+auth.json
+.env
+.env.*

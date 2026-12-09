@@ -5,6 +5,7 @@ mod ask;
 pub mod bash;
 pub mod browser;
 pub mod command;
+pub mod computer;
 mod context;
 pub mod edit;
 pub(crate) mod encoding;

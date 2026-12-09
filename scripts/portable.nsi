@@ -20,5 +20,8 @@ Section
     File "${ROOT}\target\release\whisper-cli-vulkan.exe"
     SetOutPath "$EXEDIR\Drift-Portable\licenses"
     File /r "${ROOT}\target\release\licenses\*"
-    ExecShell "open" "$EXEDIR\Drift-Portable\drift.exe"
+    SetOutPath "$EXEDIR\Drift-Portable\desktop-bridge"
+    File /r "${ROOT}\desktop-bridge\runtime\*"
+    System::Call 'Kernel32::SetEnvironmentVariable(t "DRIFT_DESKTOP_HOME", t "$EXEDIR\Drift-Portable\desktop-bridge")'
+    Exec '"$EXEDIR\Drift-Portable\drift.exe"'
 SectionEnd

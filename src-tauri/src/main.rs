@@ -2,6 +2,7 @@
 
 mod clipboard;
 mod commands;
+mod computer_overlay;
 mod computers;
 mod config;
 mod editor;
@@ -185,6 +186,8 @@ fn commands() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         computers::computers_cancel,
         computers::computers_open,
         computers::computers_forget,
+        computer_overlay::computer_overlay_state,
+        computer_overlay::computer_overlay_stop,
         ui_state::ui_state_initialize,
         ui_state::ui_state_snapshot,
         ui_state::ui_state_update,
@@ -199,8 +202,8 @@ fn reveal_running(app: &tauri::AppHandle) {
     if !WINDOW_REVEALED.load(std::sync::atomic::Ordering::SeqCst) {
         return;
     }
-    if let Some(window) = app.webview_windows().values().next() {
-        reveal_main_window(window);
+    if let Some(window) = app.get_webview_window("main") {
+        reveal_main_window(&window);
     }
 }
 
@@ -248,6 +251,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let start_remote = remote_access.should_start();
     app.manage(remote_access);
     app.manage(computers::Linked::new(data_dir.clone()));
+    computer_overlay::install(app.handle());
     if start_remote {
         let app = app.handle().clone();
         tauri::async_runtime::spawn(async move {
