@@ -22,7 +22,10 @@ const IDLE: Duration = Duration::from_secs(900);
 impl Default for Timeouts {
     fn default() -> Self {
         Self {
-            headers: Duration::from_secs(120),
+            // Reasoning providers can spend several minutes preparing the first
+            // streamed response. Keep the source default useful even when a
+            // user has not created a provider-specific drift.json override.
+            headers: Duration::from_secs(180),
             idle: IDLE,
         }
     }

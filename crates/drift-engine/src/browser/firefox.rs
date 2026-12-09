@@ -165,6 +165,7 @@ async fn launch(spec: &Spec) -> Result<(tokio::process::Child, Tree, u16), Strin
     let mut errors = BufReader::new(stderr).lines();
     let mut output_open = true;
     let mut errors_open = true;
+    let mut startup_errors = Vec::new();
     let port = tokio::time::timeout(START_WAIT, async {
         while output_open || errors_open {
             tokio::select! {
@@ -182,6 +183,9 @@ async fn launch(spec: &Spec) -> Result<(tokio::process::Child, Tree, u16), Strin
                         if let Some(port) = bidi_port(&line) {
                             return Some(port);
                         }
+                        if !line.trim().is_empty() {
+                            startup_errors.push(line);
+                        }
                     } else {
                         errors_open = false;
                     }
@@ -193,7 +197,10 @@ async fn launch(spec: &Spec) -> Result<(tokio::process::Child, Tree, u16), Strin
     .await
     .ok()
     .flatten()
-    .ok_or_else(|| format!("{} did not open its BiDi port", spec.kind.label()))?;
+    .ok_or_else(|| match startup_errors.last() {
+        Some(detail) => format!("{} did not open its BiDi port: {detail}", spec.kind.label()),
+        None => format!("{} did not open its BiDi port", spec.kind.label()),
+    })?;
 
     // What Firefox prints from now on is not read, but both pipes must keep draining.
     tokio::spawn(async move { while let Ok(Some(_)) = output.next_line().await {} });
