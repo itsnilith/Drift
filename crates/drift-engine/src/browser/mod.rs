@@ -185,7 +185,8 @@ impl Kind {
     }
 }
 
-/// An address as typed: a bare host gets `https://`, a local one `http://`.
+/// Resolves browser input: URLs and hostnames open directly; everything else is
+/// searched through DuckDuckGo.
 pub(crate) fn with_scheme(url: &str) -> String {
     let known = [
         "http://",
@@ -203,9 +204,32 @@ pub(crate) fn with_scheme(url: &str) -> String {
 
     if local {
         format!("http://{url}")
-    } else {
+    } else if looks_like_host(url) {
         format!("https://{url}")
+    } else {
+        let query = search_query(url);
+        format!("https://duckduckgo.com/?q={query}")
     }
+}
+
+fn looks_like_host(input: &str) -> bool {
+    let host = input.split(['/', '?', '#']).next().unwrap_or_default();
+    host.contains('.') && !input.chars().any(char::is_whitespace)
+}
+
+fn search_query(input: &str) -> String {
+    let mut encoded = String::with_capacity(input.len());
+    for byte in input.bytes() {
+        match byte {
+            b' ' => encoded.push('+'),
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'*' => encoded.push(byte as char),
+            _ => {
+                use std::fmt::Write as _;
+                let _ = write!(encoded, "%{byte:02X}");
+            }
+        }
+    }
+    encoded
 }
 
 /// The first of Chrome and Edge this machine has.
@@ -621,6 +645,19 @@ mod tests {
         assert_eq!(with_scheme("localhost:5173"), "http://localhost:5173");
         assert_eq!(with_scheme("http://x"), "http://x");
         assert_eq!(with_scheme("about:blank"), "about:blank");
+    }
+
+    #[test]
+    fn free_text_becomes_a_duckduckgo_search() {
+        assert_eq!(
+            with_scheme("notion workspace"),
+            "https://duckduckgo.com/?q=notion+workspace"
+        );
+        assert_eq!(with_scheme("notion"), "https://duckduckgo.com/?q=notion");
+        assert_eq!(
+            with_scheme("caffè & tè"),
+            "https://duckduckgo.com/?q=caff%C3%A8+%26+t%C3%A8"
+        );
     }
 
     #[test]
