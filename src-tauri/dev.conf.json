@@ -1,6 +1,9 @@
 {
     "productName": "Drift Dev",
     "identifier": "dev.drift.app.dev",
+    "build": {
+        "devUrl": "http://localhost:5180"
+    },
     "app": {
         "windows": [
             {
