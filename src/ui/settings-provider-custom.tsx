@@ -1,5 +1,6 @@
 import { createEffect, createResource, createSignal, For, Index, Show } from "solid-js";
 import { ProviderKeyField } from "./provider-key-field";
+import { ConfirmAction } from "./confirm-action";
 import { IconPlus, IconTrash } from "./icons";
 import { useEngine } from "../engine";
 import { t } from "../state/i18n";
@@ -66,7 +67,7 @@ export function CustomProviderSection(props: {
     onProviders: (ids: string[]) => void;
 }) {
     const engine = useEngine();
-    const [providers, { refetch }] = createResource(() => engine.actions.customProviders());
+    const [providers, { mutate, refetch }] = createResource(() => engine.actions.customProviders());
     const [editing, setEditing] = createSignal<string | typeof newProvider | null>(null);
     const [providerId, setProviderId] = createSignal("");
     const [name, setName] = createSignal("");
@@ -76,6 +77,7 @@ export function CustomProviderSection(props: {
     const [models, setModels] = createSignal<ModelDraft[]>([blankModel()]);
     const [pending, setPending] = createSignal(false);
     const [error, setError] = createSignal("");
+    const [removing, setRemoving] = createSignal<CustomProviderConfig>();
 
     createEffect(() => props.onProviders((providers() ?? []).map((provider) => provider.id)));
 
@@ -134,7 +136,11 @@ export function CustomProviderSection(props: {
             await refetch();
             setEditing(null);
             setApiKey(undefined);
-            props.onNotice({ tone: "success", text: t("drift.provider.custom.saved", { name: input.name }) });
+            props.onNotice({
+                tone: "success",
+                text: t("drift.provider.custom.saved", { name: input.name }),
+                customProvider: normalizedId,
+            });
         } catch (cause) {
             setError(cause instanceof Error ? cause.message : String(cause));
         } finally {
@@ -143,17 +149,18 @@ export function CustomProviderSection(props: {
     }
 
     async function remove(provider: CustomProviderConfig) {
-        if (!window.confirm(t("drift.provider.custom.removeConfirm", { name: provider.name ?? provider.id }))) return;
         setPending(true);
         try {
             await engine.actions.removeCustomProvider(provider.id);
-            await refetch();
+            mutate((current) => current?.filter((entry) => entry.id !== provider.id));
+            if (editing() === provider.id) {
+                setEditing(null);
+                setApiKey(undefined);
+            }
             props.onNotice({
                 tone: "success",
                 text: t("drift.provider.custom.removed", { name: provider.name ?? provider.id }),
             });
-        } catch (cause) {
-            props.onNotice({ tone: "error", text: cause instanceof Error ? cause.message : String(cause) });
         } finally {
             setPending(false);
         }
@@ -212,7 +219,7 @@ export function CustomProviderSection(props: {
                                         title={t("common.remove")}
                                         aria-label={t("common.remove")}
                                         disabled={pending()}
-                                        onClick={() => void remove(provider)}
+                                        onClick={() => setRemoving(provider)}
                                     >
                                         <IconTrash class="size-3.5" />
                                     </button>
@@ -224,6 +231,19 @@ export function CustomProviderSection(props: {
                 </div>
             </Show>
             <Show when={editing() === newProvider}>{editor()}</Show>
+            <Show when={removing()}>
+                {(provider) => (
+                    <ConfirmAction
+                        title={t("common.remove")}
+                        description={t("drift.provider.custom.removeConfirm", {
+                            name: provider().name ?? provider().id,
+                        })}
+                        action={t("common.remove")}
+                        onConfirm={() => remove(provider())}
+                        onClose={() => setRemoving(undefined)}
+                    />
+                )}
+            </Show>
         </div>
     );
 

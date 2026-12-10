@@ -38,11 +38,16 @@ const authMethods: Record<
 
 /** Provider catalog refresh, API keys and OAuth sign-in. */
 export function createProviderActions({ requireClient, state, set, notice }: ActionContext) {
+    let providerRefresh = 0;
+    let appliedProviderRefresh = 0;
     async function refreshProviders() {
+        const request = ++providerRefresh;
         const providers = await requireClient()
             .providers()
             .catch(() => undefined);
         if (!providers) return false;
+        if (request < appliedProviderRefresh) return true;
+        appliedProviderRefresh = request;
 
         applyProviderCatalog(set, {
             all: providers,
@@ -119,6 +124,14 @@ export function createProviderActions({ requireClient, state, set, notice }: Act
 
     async function removeCustomProvider(id: string) {
         await requireClient().removeCustomProvider(id);
+        // The delete succeeded even when the following catalog request loses its connection.
+        appliedProviderRefresh = ++providerRefresh;
+        applyProviderCatalog(set, {
+            all: state.providers.filter((provider) => provider.id !== id),
+            connected: state.connected.filter((provider) => provider !== id),
+            default: Object.fromEntries(Object.entries(state.defaultModels).filter(([provider]) => provider !== id)),
+        });
+        set("providerAccounts", id, undefined!);
         await refreshProviders();
     }
 

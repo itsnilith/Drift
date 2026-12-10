@@ -1443,7 +1443,7 @@ export const drift = {
     "drift.provider.custom.duplicateModel": "Model IDs must be unique within a provider.",
     "drift.provider.custom.duplicateReasoning": "Reasoning levels must be unique for each model.",
     "drift.provider.custom.requiredError": "Enter a provider name and a valid base URL.",
-    "drift.provider.custom.saved": "{{name}} is ready in the model picker.",
+    "drift.provider.custom.saved": "{{name}} was saved.",
     "drift.provider.custom.removed": "{{name}} was removed.",
     "drift.provider.custom.removeConfirm": "Remove {{name}} and its saved API key?",
     "drift.provider.custom.saving": "Saving…",

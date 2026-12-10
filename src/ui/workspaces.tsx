@@ -32,6 +32,7 @@ import {
     Switch,
     For,
     type JSX,
+    untrack,
 } from "solid-js";
 
 import type { WorkspaceMenuState, SessionMenuState } from "./workspace-dialogs";
@@ -77,6 +78,24 @@ export function WorkspaceGroup(props: {
         return cachedSessions(props.workspace.path);
     });
     const sessions = createMemo(() => all().filter((session) => !archivedIds().has(session.id)));
+    const selectedIndex = createMemo(() => {
+        const selected = selectedSession();
+        return selected ? sessions().findIndex((session) => session.id === selected) : -1;
+    });
+    const containsSelection = createMemo(() => selectedIndex() >= 0);
+    createEffect(() => {
+        if (containsSelection() && selectedSession()) {
+            untrack(() => {
+                if (collapsed()) toggleWorkspaceCollapsed(props.workspace.id);
+            });
+        }
+    });
+    createEffect(() => {
+        const index = selectedIndex();
+        untrack(() => {
+            if (index >= visibleCount()) setVisibleCount(index + 1);
+        });
+    });
     const visibleSessions = createMemo(() => sessions().slice(0, visibleCount()));
     // Rows are keyed by id; row objects are rebuilt on every session update and would remount the DOM.
     const visibleIds = createMemo(() => visibleSessions().map((session) => session.id), [], {

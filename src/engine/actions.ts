@@ -446,15 +446,29 @@ export function createActions(
                 }),
             );
 
-        const submission = unsettled.get(key) ?? submissionId();
-        unsettled.set(key, submission);
+        const submission = options.queue ? submissionId() : (unsettled.get(key) ?? submissionId());
+        if (!options.queue) unsettled.set(key, submission);
+        const body = { submissionId: submission, ...prompt };
         try {
-            await deliver(id, { submissionId: submission, ...prompt }, options.queue);
-            unsettled.delete(key);
+            await deliver(id, body, options.queue);
+            if (!options.queue) unsettled.delete(key);
             return { ok: true };
         } catch (cause) {
-            if (definite(cause)) unsettled.delete(key);
-            return fail(id, t("drift.prompt.failed", { reason: errorMessage(cause) }));
+            if (definite(cause)) {
+                if (!options.queue) unsettled.delete(key);
+                return fail(id, t("drift.prompt.failed", { reason: errorMessage(cause) }));
+            }
+
+            // Queue insertion has no idempotency contract; only replay regular submits with the same id.
+            if (options.queue) return fail(id, t("drift.prompt.failed", { reason: errorMessage(cause) }));
+            try {
+                await deliver(id, body, undefined);
+                unsettled.delete(key);
+                return { ok: true };
+            } catch (retryCause) {
+                if (definite(retryCause)) unsettled.delete(key);
+                return fail(id, t("drift.prompt.failed", { reason: errorMessage(retryCause) }));
+            }
         }
     }
 

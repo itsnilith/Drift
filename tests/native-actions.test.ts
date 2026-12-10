@@ -1,4 +1,4 @@
-import { rememberProviderCatalog } from "../src/state/provider-cache";
+import { cachedProviderCatalog, rememberProviderCatalog } from "../src/state/provider-cache";
 import { EngineError } from "../src/engine/native/client";
 import { createEngineState } from "../src/engine/store";
 import { createActions } from "../src/engine/actions";
@@ -212,6 +212,33 @@ test("providers become the catalog shape the picker reads", async () => {
     expect((model as { limit: { context: number } }).limit.context).toBe(200000);
 });
 
+test("a confirmed custom provider deletion survives a failed refresh and a stale response", async () => {
+    const provider = { id: "custom", name: "Custom", connected: true, models: {}, accounts: [] };
+    let reads = 0;
+    let resolveStale!: (value: (typeof provider)[]) => void;
+    const stale = new Promise<(typeof provider)[]>((resolve) => (resolveStale = resolve));
+    const h = harness({
+        providers: (() => {
+            reads++;
+            if (reads === 1) return Promise.resolve([provider]);
+            if (reads === 2) return stale;
+            return Promise.reject(new Error("connection lost"));
+        }) as Client["providers"],
+        removeCustomProvider: async () => undefined,
+    });
+
+    await h.actions.refreshProviders();
+    expect(h.state.connected).toEqual(["custom"]);
+    const olderRefresh = h.actions.refreshProviders();
+    await h.actions.removeCustomProvider("custom");
+    resolveStale([provider]);
+    await olderRefresh;
+    expect(h.state.providers).toEqual([]);
+    expect(h.state.connected).toEqual([]);
+    expect(h.state.providerAccounts.custom).toBeUndefined();
+    expect(cachedProviderCatalog()).toBeNull();
+});
+
 test("permission replies translate reject to deny and forget stale requests", async () => {
     const replies: unknown[][] = [];
     const h = harness({
@@ -331,6 +358,35 @@ test("resending a prompt whose answer was lost reuses its submission id; a refus
     await send("again");
     await send("hello");
     expect(new Set(ids).size, "a refusal and a success each end the identity").toBe(4);
+});
+
+test("an ambiguous submit is replayed once with the same id, while an ambiguous queue insertion is not replayed", async () => {
+    const submits: string[] = [];
+    const queues: unknown[] = [];
+    let shouldFail = true;
+    const h = harness({
+        submit: async (_id: string, body: { submissionId: string }) => {
+            submits.push(body.submissionId);
+            if (shouldFail) {
+                shouldFail = false;
+                throw new TypeError("Failed to fetch");
+            }
+            return { session: session("ses_1"), message: {} };
+        },
+        queuePrompt: async (_id: string, body: unknown) => {
+            queues.push(body);
+            throw new TypeError("Failed to fetch");
+        },
+    } as Partial<Client>);
+
+    expect(await h.actions.send("ses_1", "hello", { model: null, agent: "build" })).toEqual({ ok: true });
+    expect(submits).toHaveLength(2);
+    expect(submits[0]).toBe(submits[1]);
+
+    expect(await h.actions.send("ses_1", "queued", { model: null, agent: "build", queue: true })).toMatchObject({
+        ok: false,
+    });
+    expect(queues).toHaveLength(1);
 });
 
 test("hydration rejects when any of its loads fail, instead of pretending the snapshot landed", async () => {

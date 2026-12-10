@@ -13,7 +13,7 @@ import type { ProviderFamily, ProviderInfo } from "../engine/store";
 import type { ProviderAuthMethod } from "./settings";
 import type { JSX } from "solid-js";
 
-export type ProviderNotice = { tone: "success" | "warning" | "error"; text: string };
+export type ProviderNotice = { tone: "success" | "warning" | "error"; text: string; customProvider?: string };
 
 /** One row in the list: a provider, or a maker's regions and plans together. */
 type ProviderEntry = { id: string; name: string; routes: ProviderInfo[] };
@@ -28,6 +28,10 @@ export function ProvidersSection() {
     const [query, setQuery] = createSignal("");
     const [notice, setNotice] = createSignal<ProviderNotice | null>(null);
     const [customProviderIds, setCustomProviderIds] = createSignal<string[]>([]);
+    createEffect(() => {
+        const current = notice();
+        if (current?.customProvider && !customProviderIds().includes(current.customProvider)) setNotice(null);
+    });
 
     createEffect(() => {
         // Health can report a version before a workspace starts the event pump.

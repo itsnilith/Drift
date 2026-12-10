@@ -172,22 +172,22 @@ function SessionRetry(props: {
 
     return (
         <div
-            class="mt-3 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger"
+            class="mt-3 rounded-lg border border-edge bg-raised/45 px-3 py-2 text-sm text-ink"
             role="status"
             aria-live="polite"
         >
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div class="flex min-w-0 flex-1 items-start gap-2">
-                    <span class="pulse-soft mt-1.5 size-2 shrink-0 rounded-full bg-danger" aria-hidden="true" />
+                    <span class="pulse-soft mt-1.5 size-2 shrink-0 rounded-full bg-accent" aria-hidden="true" />
                     <div class="min-w-0">
+                        <div>{display().info}</div>
                         <div
-                            class="break-words"
+                            class="mt-0.5 break-words text-xs text-ink-muted"
                             classList={{ "cursor-help": display().truncated }}
                             title={display().truncated ? props.status.message : undefined}
                         >
                             {display().message}
                         </div>
-                        <div class="mt-0.5 text-xs text-danger/75">{display().info}</div>
                     </div>
                 </div>
                 <Show when={props.model}>

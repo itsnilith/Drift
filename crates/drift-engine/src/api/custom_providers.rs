@@ -132,18 +132,20 @@ pub(super) async fn save(
 
 #[utoipa::path(delete, path = "/custom-providers/{id}", operation_id = "removeCustomProvider", responses((status = 204), (status = 404)))]
 pub(super) async fn remove(State(engine): State<Arc<Engine>>, Path(id): Path<String>) -> Result<StatusCode, ApiError> {
-    if Catalog::bundled().providers.contains_key(&id) {
+    if Catalog::bundled().providers.contains_key(&id) || !config::user_providers().contains_key(&id) {
         return Err(ApiError::not_found("custom provider"));
+    }
+    if !engine.credentials.accounts(&id).is_empty() {
+        engine
+            .credentials
+            .remove(&id)
+            .map_err(|error| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "credentials", error.to_string()))?;
     }
     if !config::remove_user_provider(&id)
         .map_err(|error| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "config", error.to_string()))?
     {
         return Err(ApiError::not_found("custom provider"));
     }
-    engine
-        .credentials
-        .remove(&id)
-        .map_err(|error| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "credentials", error.to_string()))?;
     engine.reload_user_provider_catalog();
     Ok(StatusCode::NO_CONTENT)
 }
