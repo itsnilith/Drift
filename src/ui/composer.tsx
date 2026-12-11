@@ -557,10 +557,10 @@ export function Composer() {
                     <textarea
                         ref={area}
                         role={slash.active() ? "combobox" : undefined}
-                        aria-expanded={slash.open()}
-                        aria-autocomplete="list"
-                        aria-controls={slash.open() ? slash.id : undefined}
-                        aria-activedescendant={slash.activeOptionId()}
+                        aria-expanded={slash.active() ? slash.open() : undefined}
+                        aria-autocomplete={slash.active() ? "list" : undefined}
+                        aria-controls={slash.active() && slash.open() ? slash.id : undefined}
+                        aria-activedescendant={slash.active() ? slash.activeOptionId() : undefined}
                         rows={1}
                         aria-label={t("prompt.placeholder.simple")}
                         class="max-h-50 w-full resize-none overflow-y-hidden bg-transparent px-4 pt-3 pb-1 text-[length:calc(0.925rem*var(--composer-scale,1))] outline-none placeholder:text-ink-faint"

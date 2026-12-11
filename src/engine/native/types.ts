@@ -3965,6 +3965,8 @@ export interface components {
         Transcription: {
             /** @description 16 kHz mono 16-bit little-endian samples, base64. */
             audio: string;
+            /** @description Return composer-ready text, stripping non-speech markers. Defaults to raw transcription. */
+            dictation?: boolean;
             /** @description Words the provider should expect: repo names, libraries, flags. */
             keyterms?: string[];
             /** @description An ISO 639-1 code; left out or `auto`, the provider detects the language. */

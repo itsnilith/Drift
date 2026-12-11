@@ -1,7 +1,6 @@
-import { blockEnergy, createSegmenter, drainSegmenter, encodePcm16, phraseSeconds, pushBlock } from "./audio";
+import { createSegmenter, drainSegmenter, encodePcm16, phraseSeconds, pushBlock } from "./audio";
 import { startCapture, type Capture } from "./capture";
 import { selectedCaptureDeviceId } from "./devices";
-import { cleanTranscript } from "./transcript";
 import { backendInvoke } from "../backend";
 import { createSignal } from "solid-js";
 import { shellInvoke } from "../shell";
@@ -16,10 +15,11 @@ import {
     persistDictationEnabled,
 } from "../state/voice";
 
-export type DictationStatus = "idle" | "starting" | "listening";
+type DictationStatus = "idle" | "starting" | "listening";
 /** Sends one phrase to a cloud provider through the engine and answers its text. */
 export type CloudTranscriber = (body: {
     provider: string;
+    dictation: true;
     audio: string;
     language: string;
     keyterms: string[];
@@ -27,19 +27,16 @@ export type CloudTranscriber = (body: {
 
 /** Shorter than this is a knock or a click rather than a word. */
 const minPhraseSeconds = 0.4;
-const levelEveryBlocks = 4;
 
 const [status, setStatus] = createSignal<DictationStatus>("idle");
 const [error, setError] = createSignal("");
 const [elapsed, setElapsed] = createSignal(0);
-const [level, setLevel] = createSignal(0);
 const [pending, setPending] = createSignal(0);
 const [kept, setKept] = createSignal(0);
 
 export const dictationStatus = status;
 export const dictationError = error;
 export const dictationElapsed = elapsed;
-export const dictationLevel = level;
 export const dictationPending = pending;
 /** Phrases whose transcription failed, kept so they can be sent again. */
 export const dictationKept = kept;
@@ -54,7 +51,6 @@ type KeptPhrase = { phrase: Float32Array; emit?: (text: string) => void };
 
 let failed: KeptPhrase[] = [];
 let startedAt = 0;
-let blocks = 0;
 
 export function dictationActive() {
     return status() !== "idle";
@@ -87,10 +83,8 @@ export async function startDictation(emit: (text: string) => void, transcriber?:
     onSegment = emit;
     cloud = transcriber;
     segmenter = createSegmenter();
-    blocks = 0;
     setError("");
     setElapsed(0);
-    setLevel(0);
     setStatus("starting");
 
     try {
@@ -115,7 +109,6 @@ export function stopDictation() {
     clearInterval(ticker);
     ticker = undefined;
     setStatus("idle");
-    setLevel(0);
     setElapsed(0);
 
     const tail = drainSegmenter(segmenter);
@@ -144,8 +137,6 @@ export async function syncDictationConsent() {
 }
 
 function handleBlock(block: Float32Array) {
-    blocks += 1;
-    if (blocks % levelEveryBlocks === 0) setLevel(blockEnergy(block));
     const phrase = pushBlock(segmenter, block);
     if (phrase) enqueue(phrase);
 }
@@ -168,8 +159,7 @@ async function transcribe(phrase: Float32Array, emit: ((text: string) => void) |
 
     try {
         const text = await recognize(phrase);
-        const clean = cleanTranscript(text ?? "");
-        if (clean) emit?.(clean);
+        if (text) emit?.(text);
     } catch (cause) {
         keep(phrase, emit);
         setError(cause instanceof Error ? cause.message : String(cause));
@@ -187,11 +177,18 @@ async function recognize(phrase: Float32Array) {
     const audio = encodePcm16(phrase);
     if (provider !== "local") {
         if (!cloud) throw new Error(t("drift.voice.error.cloudOffline"));
-        return cloud({ provider, audio, language: dictationLanguage(), keyterms: dictationKeyterms() });
+        return cloud({
+            provider,
+            audio,
+            language: dictationLanguage(),
+            keyterms: dictationKeyterms(),
+            dictation: true,
+        });
     }
 
     return backendInvoke()?.<string>("voice_transcribe", {
         id: dictationModel(),
+        dictation: true,
         audio,
         language: dictationLanguage(),
         prompt: keytermPrompt(dictationKeyterms()),

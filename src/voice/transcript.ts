@@ -14,21 +14,6 @@ export function appendDictation(existing: string, segment: string) {
     return `${existing} ${text}`;
 }
 
-/** Markers whisper emits for audio it decided was not speech. */
-const nonSpeech = /\[(blank_audio|inaudible|silence|music|applause|laughter|noise)\]/gi;
-
-/** Joins recognizer segments into one phrase, discarding results made only of non-speech markers. */
-export function cleanTranscript(raw: string) {
-    const collapsed = raw
-        .split("\n")
-        .map((line) => line.trim())
-        .filter(Boolean)
-        .join(" ");
-    const stripped = collapsed.replace(nonSpeech, " ").replace(/\s+/g, " ").trim();
-
-    return /^[[(][^\])]*[\])]$/.test(stripped) ? "" : stripped;
-}
-
 export function formatDictationElapsed(ms: number) {
     const total = Math.max(0, Math.floor(ms / 1000));
     const minutes = Math.floor(total / 60);

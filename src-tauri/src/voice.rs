@@ -288,15 +288,21 @@ async fn fetch_model(
 }
 
 #[tauri::command]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "Existing IPC clients pass the original four named fields; dictation is an optional field on that wire format."
+)]
 pub(crate) async fn voice_transcribe(
     app: tauri::AppHandle,
     id: String,
     audio: String,
     language: String,
     prompt: String,
+    dictation: Option<bool>,
 ) -> Result<String, String> {
     transcribe(&app, &id, audio, language, prompt)
         .await
+        .map(|raw| drift_engine::voice::transcript_text(raw, dictation.unwrap_or_default()))
         .map_err(|error| error.to_string())
 }
 

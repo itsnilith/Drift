@@ -5,8 +5,8 @@ if (!("localStorage" in globalThis))
         value: { getItem: () => null, setItem: () => undefined },
     });
 
-import { appendDictation, cleanTranscript, formatDictationElapsed } from "../src/voice/transcript";
 import { captureConstraints, deviceUnavailable, stopStreamTracks } from "../src/voice/capture";
+import { appendDictation, formatDictationElapsed } from "../src/voice/transcript";
 import { downloadPercent, formatBytes } from "../src/voice/models";
 import {
     blockEnergy,
@@ -52,16 +52,6 @@ test("the recording timer counts past a minute", () => {
     expect(formatDictationElapsed(7_400)).toBe("0:07");
     expect(formatDictationElapsed(61_000)).toBe("1:01");
     expect(formatDictationElapsed(-500)).toBe("0:00");
-});
-
-test("non-speech markers never reach the draft", () => {
-    expect(cleanTranscript("[BLANK_AUDIO]")).toBe("");
-    expect(cleanTranscript("  (upbeat music) ")).toBe("");
-    expect(cleanTranscript("[ Silence ]")).toBe("");
-    expect(cleanTranscript("Refactor the store\n[BLANK_AUDIO]")).toBe("Refactor the store");
-    expect(cleanTranscript("First segment\nsecond segment")).toBe("First segment second segment");
-    expect(cleanTranscript("open paren (like this) close")).toBe("open paren (like this) close");
-    expect(cleanTranscript("   ")).toBe("");
 });
 
 test("silence alone never produces a phrase", () => {

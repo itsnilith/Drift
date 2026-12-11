@@ -11,8 +11,10 @@ use crate::Engine;
 
 mod speech;
 mod transcribe;
+mod transcript;
 mod voices;
 
+pub use transcript::transcript_text;
 pub use voices::{SpeechVoice, VoiceGroup};
 
 /// Whisper's rate, which the webview records at; cloud providers are sent the same samples as a WAV.
@@ -80,6 +82,9 @@ pub struct VoiceProvider {
 #[serde(rename_all = "camelCase")]
 pub struct Transcription {
     pub provider: String,
+    /// Return composer-ready text, stripping non-speech markers. Defaults to raw transcription.
+    #[serde(default)]
+    pub dictation: bool,
     /// 16 kHz mono 16-bit little-endian samples, base64.
     pub audio: String,
     /// An ISO 639-1 code; left out or `auto`, the provider detects the language.
@@ -279,7 +284,8 @@ impl Engine {
         let (provider, key) = self.voice_route(&request.provider, false)?;
         let phrase = Phrase::from_request(request)?;
 
-        transcribe::run(provider, &key, &phrase, None).await
+        let text = transcribe::run(provider, &key, &phrase, None).await?;
+        Ok(transcript_text(text, request.dictation))
     }
 
     pub async fn voice_speak(&self, request: &Speech) -> Result<SpokenAudio, VoiceError> {

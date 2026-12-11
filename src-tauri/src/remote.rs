@@ -583,6 +583,7 @@ remote_commands! {
                 arg(args, "audio")?,
                 arg(args, "language")?,
                 arg(args, "prompt")?,
+                optional(args, "dictation")?,
             )
             .await?,
         ),
