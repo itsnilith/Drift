@@ -1173,6 +1173,7 @@ export const drift = {
     "drift.browser.forward": "Forward",
     "drift.browser.reload": "Reload",
     "drift.browser.address": "Address",
+    "drift.browser.addressHint": "Search or enter an address",
     "drift.browser.ok": "OK",
     "drift.browser.show": "Show the browser",
     "drift.browser.hide": "Hide the browser (it keeps running)",

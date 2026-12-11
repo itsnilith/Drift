@@ -1,4 +1,4 @@
-import { localePath, localeSource, loadCatalog, missingKeys } from "../scripts/i18n/catalog";
+import { englishStrings, localePath, localeSource, loadCatalog, missingKeys } from "../scripts/i18n/catalog";
 import { checked, parseAnswer } from "../scripts/i18n/translate";
 import { expect, test } from "bun:test";
 import { t } from "../src/state/i18n";
@@ -27,9 +27,17 @@ test("the answer's JSON is found inside a code fence or a sentence, and anything
 
 test("every locale holds every key en.ts has and is written as `bun run i18n` writes it", async () => {
     const catalog = await loadCatalog();
+    const english = englishStrings(catalog);
 
     for (const locale of catalog.locales) {
         expect(missingKeys(catalog, locale), `${locale.id} is missing keys: run bun run i18n`).toEqual([]);
+        const invalid = Object.entries(locale.values).filter(
+            ([key, value]) => checked(english[key]!, value) === undefined,
+        );
+        expect(
+            invalid.map(([key]) => key),
+            `${locale.id}: empty text or mismatched placeholders`,
+        ).toEqual([]);
         const written = await Bun.file(localePath(locale.id)).text();
         expect(written === (await localeSource(catalog, locale.values)), `${locale.id}: run bun run i18n`).toBeTrue();
     }

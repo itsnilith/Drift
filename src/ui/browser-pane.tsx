@@ -108,7 +108,7 @@ function BrowserPane(props: { sessionId: string }) {
                             inputMode="search"
                             class="inline-search min-w-0 flex-1 bg-transparent text-sm outline-none"
                             aria-label={t("drift.browser.address")}
-                             placeholder="Cerca o inserisci un indirizzo"
+                            placeholder={t("drift.browser.addressHint")}
                             spellcheck={false}
                             value={address()}
                             onInput={(event) => setAddress(event.currentTarget.value)}
@@ -224,9 +224,9 @@ function AddressBar(props: { page?: BrowserPage; onSend: ViewSocket["send"] }) {
             <input
                 class="min-w-0 flex-1 rounded-md border border-edge bg-surface px-2.5 py-1 font-mono text-xs text-ink outline-none focus:border-edge-strong"
                 aria-label={t("drift.browser.address")}
-                placeholder="Cerca o inserisci un indirizzo"
+                placeholder={t("drift.browser.addressHint")}
                 spellcheck={false}
-                 value={draft() ?? props.page?.url ?? ""}
+                value={draft() ?? props.page?.url ?? ""}
                 disabled={!props.page}
                 onFocus={(event) => event.currentTarget.select()}
                 onInput={(event) => setDraft(event.currentTarget.value)}
